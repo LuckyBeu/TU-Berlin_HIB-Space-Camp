@@ -14,7 +14,7 @@ from docking import DockingGame
 
 
 def connect_with_message(display):
-    """Scroll 'No connection!' until WiFi is up, then show 'Connected!' once."""
+    """Scroll 'No connection!' until WiFi is up."""
     print("[connect] creating scroller")
     scroller = TextScroller(display, "NO CONNECTION!", config.RED,
                             speed_ms=60, loop=True)
@@ -32,18 +32,14 @@ def connect_with_message(display):
         time.sleep_ms(2)
 
     print("[connect] WiFi connected:", wlan.ifconfig())
-    connected = TextScroller(display, "CONNECTED!", config.GREEN,
-                             speed_ms=55, loop=False)
-    while not connected.update():
-        time.sleep_ms(2)
-
     display.clear()
     display.write()
     return wlan
 
 
-def run_countdown(display, listener, countdown):
-    """Countdown mode. Returns a pending 'game' command if one arrives."""
+def run_countdown(display, listener, countdown, banner):
+    """Countdown mode. Loops the welcome banner while idle and the SS:cc
+    countdown while running. Returns a pending 'game' command if one arrives."""
     frame_ms = 1000 // config.DISPLAY_FPS
     next_frame = time.ticks_ms()
 
@@ -52,11 +48,17 @@ def run_countdown(display, listener, countdown):
         if cmd:
             if cmd.get("cmd") == "game":
                 return cmd  # hand control to the game router
+            if cmd.get("cmd") == "start":
+                # a new mission is starting -> back to the welcome banner
+                banner.set_text("WELCOME TO SPACE-CAMP")
             print("[main] cmd received:", cmd)
             countdown.handle(cmd)
 
         now = time.ticks_ms()
-        if time.ticks_diff(now, next_frame) >= 0:
+        if countdown.state == config.STATE_IDLE:
+            # idle -> keep the welcome banner scrolling
+            banner.update()
+        elif time.ticks_diff(now, next_frame) >= 0:
             countdown.update()
             next_frame = time.ticks_add(now, frame_ms)
 
@@ -64,8 +66,12 @@ def run_countdown(display, listener, countdown):
 
 
 def run_game(display, listener, mode):
-    """Dispatch to the requested minigame and report the result."""
+    """Dispatch to the requested minigame and report the result.
+
+    Returns the win/lose result (True/False), or None for unknown modes.
+    """
     print("[main] starting game:", mode)
+    win = None
     if mode == "docking":
         game = DockingGame(display, listener=listener)
         win = game.run()
@@ -77,6 +83,7 @@ def run_game(display, listener, mode):
     # clear the display before returning to countdown mode
     display.clear()
     display.write()
+    return win
 
 
 def main():
@@ -96,15 +103,20 @@ def main():
 
     listener = UdpListener()
     countdown = Countdown(display)
+    banner = TextScroller(display, "WELCOME TO SPACE-CAMP", config.WHITE,
+                          speed_ms=55, loop=True)
     print("[main] entering main router loop")
 
     while True:
         # Countdown mode runs until a game command arrives
-        pending = run_countdown(display, listener, countdown)
+        pending = run_countdown(display, listener, countdown, banner)
         if pending and pending.get("cmd") == "game":
-            run_game(display, listener, pending.get("mode"))
+            win = run_game(display, listener, pending.get("mode"))
             # after the game, return to idle countdown
             countdown.handle({"cmd": "reset"})
+            # docking is the last mission station: a win completes the mission
+            if pending.get("mode") == "docking" and win:
+                banner.set_text("MISSION CANCELLED")
 
 
 if __name__ == "__main__":

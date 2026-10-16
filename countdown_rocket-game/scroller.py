@@ -25,6 +25,12 @@ class TextScroller:
         self._x = self.display.width
         self._last = time.ticks_ms()
 
+    def set_text(self, text):
+        """Replace the scrolled text and restart from the right edge."""
+        self.text = text
+        self._width = self.display.text_width(text)
+        self.reset()
+
     def update(self):
         """Advance and render one frame. Returns True after a full pass."""
         now = time.ticks_ms()
