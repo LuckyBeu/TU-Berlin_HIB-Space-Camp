@@ -24,6 +24,8 @@ import config
 
 
 class Kabelsalat:
+    """Wiring puzzle: patch each lit upper socket to its matching lower one."""
+
     def __init__(self, listener=None):
         """listener: optional UdpListener so the game keeps draining packets
         and can abort on a 'reset' command."""
@@ -100,6 +102,7 @@ class Kabelsalat:
 
     # -- feedback -----------------------------------------------------------
     def _win_animation(self):
+        """Flash all solved targets a few times to signal a win."""
         for _ in range(4):
             for i in range(self.n):
                 self._drive_low(self.target[i])

@@ -1,3 +1,8 @@
+"""Central configuration for the Kabelsalat Pico 2 W slave.
+
+Holds the LED GPIO pins, WiFi/UDP network settings and all gameplay/timing
+constants for the wiring minigame.
+"""
 # ===== HARDWARE CONFIGURATION =====
 LED_1_1 = 0               # GPIO for LED 1.1
 LED_1_2 = 1               # GPIO for LED 1.2
