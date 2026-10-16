@@ -8,7 +8,10 @@ import config
 
 
 class Countdown:
+    """Tracks and renders the shared countdown driven by the Raspberry Pi."""
+
     def __init__(self, display):
+        """Bind the countdown to a Display and start in the idle state."""
         self.display = display
         self.state = config.STATE_IDLE
         self.remaining_ms = 0          # time left in milliseconds
@@ -18,6 +21,7 @@ class Countdown:
 
     # ----- command handling -------------------------------------------------
     def handle(self, cmd):
+        """Apply a UDP command dict (start/pause/resume/sync/reset)."""
         if not cmd or "cmd" not in cmd:
             return
         action = cmd["cmd"]
@@ -51,6 +55,7 @@ class Countdown:
 
     # ----- per-frame update -------------------------------------------------
     def update(self):
+        """Advance the countdown by the elapsed time and render one frame."""
         if self.state == config.STATE_RUNNING:
             self._accumulate()
             if self.remaining_ms <= 0:
@@ -60,6 +65,7 @@ class Countdown:
 
     # ----- rendering --------------------------------------------------------
     def _color_for_time(self):
+        """Pick the digit color based on the remaining-time thresholds."""
         secs = self.remaining_ms / 1000.0
         if secs <= config.CRITICAL_THRESHOLD_S:
             return config.CRITICAL_COLOR
@@ -68,6 +74,7 @@ class Countdown:
         return config.NORMAL_COLOR
 
     def _render(self):
+        """Draw the current state (blank, SS:cc, or blinking finish) to the matrix."""
         d = self.display
         d.clear()
 

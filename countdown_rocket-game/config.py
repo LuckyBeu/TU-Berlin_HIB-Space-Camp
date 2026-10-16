@@ -1,3 +1,8 @@
+"""Central configuration for the countdown/docking Pico 2 W slave.
+
+Holds hardware pins, WiFi/UDP settings, colors, the 5x7 font and all
+gameplay/timing constants used across the project.
+"""
 # ===== HARDWARE CONFIGURATION =====
 LED_PIN = 0               # GPIO data line for WS2812
 LED_COUNT = 256           # 8x32 = 256 LEDs

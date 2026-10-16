@@ -9,15 +9,18 @@ class Display:
 
     def __init__(self, pin=config.LED_PIN, count=config.LED_COUNT,
                  brightness=config.DEFAULT_BRIGHTNESS):
+        """Create the NeoPixel strip and apply the initial brightness."""
         self.np = NeoPixel(Pin(pin), count)
         self.width = config.DISPLAY_WIDTH
         self.height = config.DISPLAY_HEIGHT
         self.set_brightness(brightness)
 
     def set_brightness(self, brightness):
+        """Clamp and store the global brightness factor (0.0-1.0)."""
         self._brightness = min(max(brightness, 0.0), 1.0)
 
     def _scale(self, color):
+        """Scale an (R, G, B) tuple by the current brightness."""
         if self._brightness >= 0.999:
             return color
         b = self._brightness
@@ -32,9 +35,11 @@ class Display:
         return x * self.height + y
 
     def clear(self):
+        """Turn every pixel off in the frame buffer (needs write() to show)."""
         self.np.fill((0, 0, 0))
 
     def set_pixel(self, x, y, color):
+        """Set the pixel at (x, y) to color, ignoring out-of-bounds coords."""
         if 0 <= x < self.width and 0 <= y < self.height:
             self.np[self.xy_to_index(x, y)] = self._scale(color)
 
@@ -71,4 +76,5 @@ class Display:
         return len(text) * (5 + spacing) - spacing
 
     def write(self):
+        """Flush the frame buffer to the physical LEDs."""
         self.np.write()

@@ -82,6 +82,7 @@ class UdpListener:
     """Non-blocking UDP listener that yields parsed command dicts."""
 
     def __init__(self, port=config.UDP_PORT):
+        """Open a non-blocking UDP socket bound to the broadcast port."""
         self.port = port
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

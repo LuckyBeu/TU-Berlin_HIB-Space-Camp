@@ -87,6 +87,7 @@ def run_game(display, listener, mode):
 
 
 def main():
+    """Boot the Pico: self-test, connect to WiFi, then run the router loop."""
     print("Space Camp Pico - starting")
     display = Display()
 

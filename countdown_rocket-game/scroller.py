@@ -11,6 +11,7 @@ class TextScroller:
     """
 
     def __init__(self, display, text, color, speed_ms=60, y=0, loop=True):
+        """Configure the scroller; text starts just off the right edge."""
         self.display = display
         self.text = text
         self.color = color
@@ -22,6 +23,7 @@ class TextScroller:
         self._last = time.ticks_ms()
 
     def reset(self):
+        """Move the text back to the right edge and restart its timing."""
         self._x = self.display.width
         self._last = time.ticks_ms()
 

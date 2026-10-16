@@ -19,13 +19,17 @@ import config
 
 
 class Obstacle:
+    """A moving block the rocket must avoid; drifts vertically as it scrolls."""
+
     def __init__(self, x, row, size):
+        """Create an obstacle at (x, row) with a random vertical direction."""
         self.x = x          # left column (may be fractional via sub-steps)
         self.row = row      # top row
         self.size = size    # 1 (single pixel) or 2 (2x2 block)
         self.v_dir = 1 if random.getrandbits(1) else -1
 
     def cells(self):
+        """Return the list of (x, y) cells this obstacle currently occupies."""
         out = []
         for dx in range(self.size):
             for dy in range(self.size):
@@ -34,6 +38,12 @@ class Obstacle:
 
 
 class DockingGame:
+    """Two-phase docking minigame rendered on the 32x8 matrix.
+
+    Phase 1 dodges obstacles while the world scrolls; phase 2 drives the
+    rocket to the station and checks the docking alignment.
+    """
+
     def __init__(self, display, listener=None):
         """display: your Display instance. listener: optional UdpListener
         so the game can keep draining packets (ignored during play)."""
@@ -48,6 +58,7 @@ class DockingGame:
 
     # -- lifecycle ----------------------------------------------------------
     def _reset(self):
+        """Reset rocket, obstacles, phase and all timers for a fresh round."""
         self.rocket_x = config.DOCK_ROCKET_X
         self.rocket_row = config.DOCK_START_ROW
         self.obstacles = []
@@ -66,6 +77,7 @@ class DockingGame:
 
     # -- input --------------------------------------------------------------
     def _read_buttons(self):
+        """Return (up_edge, down_edge): True only on a fresh press transition."""
         up = self.btn_up.value()
         down = self.btn_down.value()
         up_edge = (up == 0 and self._up_prev == 1)
@@ -76,6 +88,7 @@ class DockingGame:
 
     # -- physics ------------------------------------------------------------
     def _apply_gravity(self, now):
+        """Pull the rocket down one row per interval when gravity is enabled."""
         if not config.DOCK_GRAVITY_ENABLED:
             return
         if time.ticks_diff(now, self._last_gravity) >= config.DOCK_GRAVITY_INTERVAL_MS:
@@ -83,12 +96,14 @@ class DockingGame:
             self.rocket_row = min(self.H - 1, self.rocket_row + 1)
 
     def _apply_input(self, up_edge, down_edge):
+        """Move the rocket up or down one row per button edge."""
         if up_edge:
             self.rocket_row = max(0, self.rocket_row - 1)
         if down_edge:
             self.rocket_row = min(self.H - 1, self.rocket_row + 1)
 
     def _scroll_world(self, now):
+        """Shift all obstacles one column left and drop those off-screen."""
         if time.ticks_diff(now, self._last_scroll) >= config.DOCK_SCROLL_INTERVAL_MS:
             self._last_scroll = now
             for o in self.obstacles:
@@ -96,6 +111,7 @@ class DockingGame:
             self.obstacles = [o for o in self.obstacles if o.x + o.size > 0]
 
     def _move_obstacles_v(self, now):
+        """Step each obstacle vertically, bouncing off the top/bottom edges."""
         if time.ticks_diff(now, self._last_obs_v) >= config.DOCK_OBSTACLE_V_INTERVAL_MS:
             self._last_obs_v = now
             for o in self.obstacles:
@@ -118,9 +134,11 @@ class DockingGame:
 
     # -- collision ----------------------------------------------------------
     def _rocket_cells(self):
+        """Return the (x, y) cells currently covered by the rocket."""
         return [(self.rocket_x + i, self.rocket_row) for i in range(self.rw)]
 
     def _check_collision(self):
+        """True if any obstacle cell overlaps the rocket."""
         rocket = set(self._rocket_cells())
         for o in self.obstacles:
             for cell in o.cells():
@@ -134,6 +152,7 @@ class DockingGame:
         self.d.set_pixel(x, (self.H - 1) - y, color)
 
     def _draw(self, station_x=None):
+        """Render obstacles, the optional station, and the rocket to the matrix."""
         self.d.clear()
         # obstacles
         for o in self.obstacles:
