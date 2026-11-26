@@ -7,6 +7,7 @@ from network.countdown_server import CountdownServer
 
 
 def main():
+    """Wire up hardware, audio, network and stations, then run the game loop."""
     glove = Glove(settings.BUTTON_PINS, settings.LED_PINS)
     audio = AudioPlayer(settings.AUDIO_TRACKS)
     countdown_server = CountdownServer()

@@ -35,6 +35,8 @@ def generate_button_sequence(buttons, length=10, max_repeat=2):
 
 
 class Station:
+    """One task in the mission sequence (finger-yoga, kabelsalat or docking)."""
+
     def __init__(self, name, audio_track, expected_buttons=None,
                  mode="finger_yoga", duration=None, sequence=None):
         self.name = name
@@ -74,6 +76,6 @@ def create_stations(buttons=None):
     return [
         Station("Finger Yoga", "exercise_1", mode="finger_yoga",
                 sequence=yoga_sequence),
-        Station("Kabelsalat", "exercise_2", mode="kabelsalat", duration=120),
+        Station("Kabelsalat", "exercise_2", mode="kabelsalat"),  # time: settings.KABELSALAT_TIME
         Station("Docking", "exercise_3", mode="docking", duration=60),
     ]

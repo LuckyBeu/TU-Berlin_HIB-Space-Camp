@@ -1,17 +1,21 @@
+"""Audio playback via `aplay`, with background looping support."""
 import subprocess
 import os
 import threading
 
 
 class AudioPlayer:
+    """Plays named WAV tracks, optionally looping one in the background."""
+
     def __init__(self, tracks):
-        # tracks: dict mapping name -> file path
+        """tracks: dict mapping a track name to its WAV file path."""
         self.tracks = tracks
         self._loop_stop = None
         self._loop_thread = None
         self._loop_proc = None
 
     def _resolve(self, name):
+        """Return the file path for a track name, validating it exists."""
         path = self.tracks.get(name)
         if path is None:
             raise ValueError(f"Unknown audio track: {name}")
@@ -20,6 +24,7 @@ class AudioPlayer:
         return path
 
     def play(self, name, blocking=True):
+        """Play a track; blocks until done, or returns the Popen if non-blocking."""
         path = self._resolve(name)
 
         # aplay handles .wav files and is available on Raspberry Pi OS

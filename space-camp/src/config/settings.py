@@ -1,4 +1,8 @@
-# Configuration settings for the Space Camp game
+"""Configuration settings for the Space Camp game master.
+
+Defines audio paths, network (UDP/AP) settings, timing budgets and GPIO pin
+assignments for the glove buttons and LEDs.
+"""
 
 import os
 

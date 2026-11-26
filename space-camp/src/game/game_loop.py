@@ -4,6 +4,8 @@ from game.stations import create_stations
 
 
 class GameLoop:
+    """Drives the mission: runs each station in sequence and handles audio."""
+
     def __init__(self, glove, audio_player, countdown_time, debounce_time,
                  countdown_server=None, stations=None,
                  finger_yoga_time=None, kabelsalat_time=None):
@@ -65,9 +67,15 @@ class GameLoop:
             return False
 
         if station.mode == "kabelsalat":
+            # Like Finger Yoga: the Pi's deadline is authoritative. When the
+            # countdown hits zero the game is lost (reset aborts the Pico).
             duration_s = self.kabelsalat_time
+            grace_s = 0
         else:
+            # Docking enforces its own timeout on the Pico; allow some slack
+            # for the result to arrive.
             duration_s = (station.duration or self.countdown_time)
+            grace_s = 10
         self.countdown_server.start_game(station.mode)
         # Docking occupies the countdown display (rocket Pico) itself; for
         # Kabelsalat that display is free, so show the countdown there.
@@ -75,7 +83,7 @@ class GameLoop:
         if show_countdown:
             self.countdown_server.start(duration_s)
         try:
-            result = self.countdown_server.wait_for_result(timeout=duration_s + 10)
+            result = self.countdown_server.wait_for_result(timeout=duration_s + grace_s)
         finally:
             if show_countdown:
                 self.countdown_server.reset()
@@ -146,6 +154,7 @@ class GameLoop:
         return False
 
     def run(self):
+        """Play the full mission: intro, each station in order, then congrats or game over."""
         try:
             self.audio.start_loop("background")
             self.audio.play("intro")

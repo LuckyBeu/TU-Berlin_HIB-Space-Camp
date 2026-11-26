@@ -47,12 +47,16 @@ def run_countdown(display, listener, countdown, banner):
         cmd = listener.poll()
         if cmd:
             if cmd.get("cmd") == "game":
-                return cmd  # hand control to the game router
-            if cmd.get("cmd") == "start":
-                # a new mission is starting -> back to the welcome banner
-                banner.set_text("WELCOME TO SPACE-CAMP")
-            print("[main] cmd received:", cmd)
-            countdown.handle(cmd)
+                if cmd.get("mode") == "docking":
+                    return cmd  # our minigame -> hand control to the game router
+                # game command for another Pico (e.g. kabelsalat) -> ignore it
+                # and keep showing the countdown
+            else:
+                if cmd.get("cmd") == "start":
+                    # a new mission is starting -> back to the welcome banner
+                    banner.set_text("WELCOME TO SPACE-CAMP")
+                print("[main] cmd received:", cmd)
+                countdown.handle(cmd)
 
         now = time.ticks_ms()
         if countdown.state == config.STATE_IDLE:

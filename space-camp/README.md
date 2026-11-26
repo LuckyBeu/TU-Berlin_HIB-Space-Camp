@@ -1,61 +1,177 @@
 # Space Camp Game
 
-## Overview
-Space Camp is an interactive game designed for the Raspberry Pi Model 3B+, where users interact with a glove equipped with buttons on the fingertips. The game involves completing various tasks while audio tracks play at different stages, enhancing the immersive experience.
+Central game master of the **TU Berlin HIB Space Camp**, running on a Raspberry Pi
+(e.g. Model 3B+). The player wears a glove with fingertip buttons and works
+through a sequence of three exercises. The Pi plays audio, reads the glove, and
+starts the mini-games on two Pico 2 W slaves over UDP.
 
-## Features
-- User interaction through a glove with fingertip buttons.
-- Audio tracks that play during gameplay to provide feedback and enhance the experience.
-- Countdown timer for each task to add urgency.
-- Visual feedback through an LED matrix (if applicable).
-- Haptic feedback through the glove for an immersive experience.
+## Overview
+
+The Raspberry Pi is the WiFi access point (`SpaceCamp`, `192.168.4.1`) and game
+master. Each Pico runs a mini-game locally and reports the result (win/lose)
+back over UDP.
+
+```
+Raspberry Pi (space-camp, master)
+  ├─ Game loop & audio
+  ├─ Glove (buttons/LEDs)
+  └─ WiFi access point
+        │ UDP (port 5005)
+        ├──────────────▶ Pico 2 W: kabelsalat (cable-wiring game)
+        └──────────────▶ Pico 2 W: countdown_rocket-game (countdown + docking)
+```
+
+## Mission Flow
+
+The mission consists of three exercises, played in a fixed order:
+
+| # | Exercise | Runs on | Description |
+|---|----------|---------|-------------|
+| 1 | **Finger Yoga** | Raspberry Pi (glove) | Press a random button sequence within one shared time budget. |
+| 2 | **Kabelsalat** | Kabelsalat Pico | Connect the cables in the correct order. |
+| 3 | **Docking** | Rocket Pico | Fly a rocket through obstacles and dock at the station. |
+
+All three completed → **success** (congrats audio). Failing any exercise →
+**game over**.
 
 ## Project Structure
+
 ```
 space-camp
 ├── src
-│   ├── main.py
+│   ├── main.py                     # entry point
 │   ├── game
-│   │   ├── __init__.py
-│   │   ├── game_loop.py
-│   │   ├── countdown.py
-│   │   └── stations.py
+│   │   ├── game_loop.py            # mission flow
+│   │   ├── countdown.py            # game-level handle for the networked countdown
+│   │   └── stations.py            # station/exercise definitions
 │   ├── hardware
-│   │   ├── __init__.py
-│   │   ├── glove.py
-│   │   ├── buttons.py
-│   │   ├── led_matrix.py
-│   │   └── force_feedback.py
+│   │   ├── glove.py                # glove (buttons/LEDs via GPIO)
+│   │   └── buttons.py              # alternative gpiozero button handler
 │   ├── audio
-│   │   ├── __init__.py
-│   │   └── audio_player.py
+│   │   └── audio_player.py         # audio playback via aplay
+│   ├── network
+│   │   └── countdown_server.py     # UDP server (countdown + mini-game start)
 │   └── config
-│       ├── __init__.py
-│       └── settings.py
+│       └── settings.py             # pins, network, timing, audio paths
 ├── assets
-│   └── audio
-│       └── tracks.md
+│   └── audio                       # audio tracks (large files kept out of Git)
 ├── tests
-│   ├── test_glove.py
-│   ├── test_game_loop.py
-│   └── test_audio_player.py
+├── pyproject.toml
 ├── requirements.txt
-├── .gitignore
 └── README.md
 ```
 
-## Setup Instructions
-1. **Hardware Setup**: Connect the glove to the Raspberry Pi GPIO pins as per the hardware specifications.
-2. **Install Dependencies**: Run `pip install -r requirements.txt` to install the necessary libraries.
-3. **Run the Game**: Execute `python src/main.py` to start the game.
+## Configuration
 
-## Gameplay
-Players will use the glove to complete various tasks while audio tracks play in the background. The game will provide feedback through audio, visual cues, and haptic responses to enhance the user experience.
+All settings live in [`src/config/settings.py`](src/config/settings.py):
 
-## Future Enhancements
-- Additional audio tracks and sound effects.
-- More complex tasks and challenges.
-- Improved visual feedback through the LED matrix.
+- **Network:** `UDP_PORT`, `BROADCAST_ADDR`, `AP_BIND_IP`, `SYNC_INTERVAL`
+- **Timing:** `COUNTDOWN_TIME` (generic combo task), `FINGER_YOGA_TIME`
+  (total Finger Yoga time), `KABELSALAT_TIME` (total Kabelsalat time),
+  `BUTTON_DEBOUNCE_TIME`
+- **GPIO:** `BUTTON_PINS`, `LED_PINS` (glove)
+- **Audio:** `AUDIO_TRACKS` (name → WAV path)
+
+## Network Protocol
+
+UDP on port **5005** on the Pi's `192.168.4.x` network.
+
+| Message | Direction | Payload |
+|---------|-----------|---------|
+| Countdown | Pi → Pico | `{"cmd":"start"\|"sync","ms":<remaining>}` |
+| Pause/Resume/Reset | Pi → Pico | `{"cmd":"pause"\|"resume"\|"reset"}` |
+| Start game | Pi → Pico | `{"cmd":"game","mode":"kabelsalat"\|"docking"}` |
+| Result | Pico → Pi | `{"cmd":"result","win":true\|false}` |
+
+## Setup
+
+1. **Hardware:** Wire the glove buttons/LEDs to the GPIO pins from `settings.py`.
+2. **Access point:** Set up the Raspberry Pi as the `SpaceCamp` AP (`192.168.4.1`).
+   See [Access Point Setup](#access-point-setup) below.
+3. **Dependencies:** `pip install -r requirements.txt`.
+4. **Audio:** Copy the tracks into `assets/audio/` (large files are not in Git).
+5. **Picos:** Flash and power on both Pico slaves (they auto-connect to the AP).
+
+## Access Point Setup
+
+Turn the Raspberry Pi into a standalone WiFi access point named **`SpaceCamp`**
+at `192.168.4.1`. The Picos connect to this network to receive game commands.
+
+> Uses **NetworkManager** on Raspberry Pi OS (Bookworm). Run all commands with
+> `sudo`.
+
+### 1. Create the access point
+
+```bash
+# Create the SpaceCamp AP on the built-in WiFi (wlan0)
+sudo nmcli device wifi hotspot \
+  ifname wlan0 \
+  con-name SpaceCamp \
+  ssid SpaceCamp \
+  password "spacecamp123"
+
+# Fix the subnet so the Pi is reachable at 192.168.4.1
+sudo nmcli connection modify SpaceCamp \
+  ipv4.method shared \
+  ipv4.addresses 192.168.4.1/24
+
+# Start the AP automatically on boot
+sudo nmcli connection modify SpaceCamp connection.autoconnect yes
+
+# Bring it up now
+sudo nmcli connection up SpaceCamp
+```
+
+### 2. Verify
+
+```bash
+ip addr show wlan0                 # expect 192.168.4.1/24
+sudo nmcli connection show SpaceCamp   # shows the AP + connected Picos
+```
+
+Make sure WiFi isn't soft-blocked if the network doesn't appear:
+
+```bash
+sudo rfkill unblock wlan
+```
+
+### 3. Match the game configuration
+
+These must match the AP settings above
+(in [`src/config/settings.py`](src/config/settings.py)):
+
+| Setting | Value |
+|---------|-------|
+| `AP_BIND_IP` | `192.168.4.1` |
+| `BROADCAST_ADDR` | `192.168.4.255` |
+| `UDP_PORT` | `5005` |
+
+The Pico firmware must use the same SSID/password (`SpaceCamp` /
+`spacecamp123`) and the same `UDP_PORT`.
+
+### Troubleshooting
+
+| Symptom | Fix |
+|---------|-----|
+| `SpaceCamp` network not visible | `sudo rfkill unblock wlan`; check `sudo nmcli connection show SpaceCamp`. |
+| Pi not at `192.168.4.1` | Re-apply `ipv4.addresses 192.168.4.1/24`, then `sudo nmcli connection up SpaceCamp`. |
+| Pico connects but gets no game command | Confirm `BROADCAST_ADDR=192.168.4.255` and that the server bound to `192.168.4.1` (see server startup log). |
+| AP doesn't start on boot | Ensure `connection.autoconnect yes` is set. |
+
+## Run
+
+```bash
+cd space-camp/src
+python3 main.py
+```
+
+## Tests
+
+```bash
+cd space-camp
+python3 -m pytest tests/
+```
 
 ## License
-This project is licensed under the MIT License. See the LICENSE file for more details.
+
+Open source under the MIT License. Part of the TU Berlin HIB Space Camp project.

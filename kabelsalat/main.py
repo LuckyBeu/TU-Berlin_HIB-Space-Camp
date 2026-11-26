@@ -73,6 +73,8 @@ def main():
 
     while True:
         cmd = listener.poll()
+        if cmd:
+            print("[kabelsalat] rx:", cmd)  # DEBUG: log every received packet
         if cmd and cmd.get("cmd") == "game" and cmd.get("mode") == config.KABEL_GAME_MODE:
             print("[kabelsalat] starting game")
             win = game.run()

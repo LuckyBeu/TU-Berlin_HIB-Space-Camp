@@ -1,10 +1,12 @@
+"""Simple gpiozero-based button handler (alternative to the Glove interface)."""
 from gpiozero import Button
 
 
 class ButtonHandler:
+    """Wraps a list of gpiozero Buttons with index-based access."""
+
     def __init__(self, button_pins, bounce_time=0.1):
-        # button_pins: list of BCM pin numbers
-        # bounce_time: hardware debounce handled by gpiozero
+        """Create one Button per BCM pin; bounce_time is the debounce window."""
         self.buttons = [Button(pin, bounce_time=bounce_time) for pin in button_pins]
 
     def get_pressed_buttons(self):

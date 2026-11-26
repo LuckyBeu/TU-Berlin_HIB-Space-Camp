@@ -1,91 +1,91 @@
 # Countdown & Rocket Docking (Pico 2 W)
 
-MicroPython-Slave für einen Raspberry Pi Pico 2 W mit einer 32×8 WS2812-LED-Matrix.
-Teil des **TU-Berlin HIB Space Camp**. Der Pico zeigt den synchronisierten
-Countdown der Mission an und führt das **Docking**-Minispiel (Station 3) aus.
+MicroPython slave for a Raspberry Pi Pico 2 W driving a 32×8 WS2812 LED matrix.
+Part of the **TU Berlin HIB Space Camp**. The Pico shows the mission's
+synchronized countdown and runs the **Docking** mini-game (exercise 3).
 
-## Überblick
+## Overview
 
-Der Pico ist ein Slave des Raspberry Pi (Game-Master), der als WLAN-Access-Point
-dient. Über UDP (Port 5005) empfängt der Pico Befehle und wechselt zwischen zwei
-Modi:
+The Pico is a slave of the Raspberry Pi (game master), which acts as the WiFi
+access point. Over UDP (port 5005) the Pico receives commands and switches
+between two modes:
 
-- **Countdown** – zeigt die verbleibende Zeit als `SS:cc` (Sekunden : Hundertstel).
-  Im Leerlauf läuft ein Willkommens-Banner über die Matrix.
-- **Docking** – ein zweiphasiges Minispiel, das das Ergebnis (Sieg/Niederlage)
-  per UDP an den Pi zurückmeldet.
+- **Countdown** – shows the remaining time as `SS:cc` (seconds : hundredths).
+  While idle, a welcome banner scrolls across the matrix.
+- **Docking** – a two-phase mini-game that reports the result (win/lose) back to
+  the Pi over UDP.
 
 ```
-Raspberry Pi (AP, Game-Master)  ──UDP:5005──▶  Pico 2 W (diese Firmware)
+Raspberry Pi (AP, game master)  ──UDP:5005──▶  Pico 2 W (this firmware)
                                 ◀──────────────  {"cmd":"result","win":bool}
 ```
 
-## Spielablauf auf der Matrix
+## On-Matrix Flow
 
-1. **Boot & Self-Test** – kurzer Pixel-Test, dann Verbindung zum AP.
-2. **Idle** – „WELCOME TO SPACE-CAMP" läuft als Laufschrift durch.
-3. **Countdown** – auf `start` vom Pi zählt die Matrix herunter
-   (Farbe wechselt bei Warn-/Kritisch-Schwelle, blinkt bei Null).
-4. **Docking** – auf `{"cmd":"game","mode":"docking"}` startet das Minispiel:
-   - *Phase 1 (Flug):* Hindernissen ausweichen, während die Welt nach links scrollt.
-   - *Phase 2 (Docking):* die Rakete fährt zur Station und muss auf der Zielreihe andocken.
-5. **Missionsabschluss** – ein gewonnenes Docking (letzte Station) zeigt
-   „MISSION CANCELLED" als Dauer-Laufschrift, bis eine neue Mission beginnt.
+1. **Boot & self-test** – brief pixel test, then connect to the AP.
+2. **Idle** – "WELCOME TO SPACE-CAMP" scrolls across as a banner.
+3. **Countdown** – on `start` from the Pi the matrix counts down
+   (color changes at the warning/critical thresholds, blinks at zero).
+4. **Docking** – on `{"cmd":"game","mode":"docking"}` the mini-game starts:
+   - *Phase 1 (flight):* dodge obstacles while the world scrolls left.
+   - *Phase 2 (docking):* the rocket drives to the station and must dock on the target row.
+5. **Mission complete** – a won docking (the last exercise) shows
+   "MISSION CANCELLED" as a looping banner until a new mission begins.
 
-## Dateien
+## Files
 
-| Datei | Beschreibung |
-|-------|--------------|
-| `main.py` | Einstiegspunkt: WiFi-Connect + UDP-Router (Countdown-/Game-Modus). |
-| `countdown.py` | Countdown-Logik und `SS:cc`-Rendering. |
-| `docking.py` | `DockingGame` mit `run()` → `True` (angedockt) / `False` (Crash/Timeout). |
-| `display.py` | WS2812-Treiber für die serpentinenverdrahtete 32×8-Matrix. |
-| `scroller.py` | Nicht-blockierende horizontale Laufschrift. |
-| `netsync.py` | WiFi-Verbindung und nicht-blockierender UDP-Listener/Sender. |
-| `config.py` | Pins, Netzwerk, Farben, 5×7-Font, Spiel-/Timing-Konstanten. |
+| File | Description |
+|------|-------------|
+| `main.py` | Entry point: WiFi connect + UDP router (countdown/game mode). |
+| `countdown.py` | Countdown logic and `SS:cc` rendering. |
+| `docking.py` | `DockingGame` with `run()` → `True` (docked) / `False` (crash/timeout). |
+| `display.py` | WS2812 driver for the serpentine-wired 32×8 matrix. |
+| `scroller.py` | Non-blocking horizontal text scroller. |
+| `netsync.py` | WiFi connection and non-blocking UDP listener/sender. |
+| `config.py` | Pins, network, colors, 5×7 font, gameplay/timing constants. |
 
-## Netzwerkprotokoll
+## Network Protocol
 
-Alle Nachrichten sind newline-freie JSON-Objekte über UDP auf Port **5005**
-im `192.168.4.x`-Netz des Pi.
+All messages are newline-free JSON objects over UDP on port **5005** on the
+Pi's `192.168.4.x` network.
 
-| Nachricht | Richtung | Payload |
-|-----------|----------|---------|
-| Countdown starten | Pi → Pico | `{"cmd":"start","ms":<verbleibend>}` |
-| Pausieren / Fortsetzen | Pi → Pico | `{"cmd":"pause"}` / `{"cmd":"resume"}` |
-| Drift korrigieren | Pi → Pico | `{"cmd":"sync","ms":<verbleibend>}` |
-| Zurücksetzen (Idle) | Pi → Pico | `{"cmd":"reset"}` |
-| Spiel starten | Pi → Pico | `{"cmd":"game","mode":"docking"}` |
-| Ergebnis | Pico → Pi | `{"cmd":"result","win":true\|false}` |
+| Message | Direction | Payload |
+|---------|-----------|---------|
+| Start countdown | Pi → Pico | `{"cmd":"start","ms":<remaining>}` |
+| Pause / Resume | Pi → Pico | `{"cmd":"pause"}` / `{"cmd":"resume"}` |
+| Correct drift | Pi → Pico | `{"cmd":"sync","ms":<remaining>}` |
+| Reset (idle) | Pi → Pico | `{"cmd":"reset"}` |
+| Start game | Pi → Pico | `{"cmd":"game","mode":"docking"}` |
+| Result | Pico → Pi | `{"cmd":"result","win":true\|false}` |
 
-## Voraussetzungen
+## Requirements
 
-- Raspberry Pi Pico 2 W mit **MicroPython**-Firmware
-- 32×8 WS2812-LED-Matrix (serpentinenverdrahtet) an `LED_PIN`
-- Zwei Taster (Hoch/Runter) für das Docking-Spiel an `DOCK_BTN_UP_PIN` / `DOCK_BTN_DOWN_PIN`
-- `mpremote` auf dem Entwicklungsrechner
+- Raspberry Pi Pico 2 W with **MicroPython** firmware
+- 32×8 WS2812 LED matrix (serpentine-wired) on `LED_PIN`
+- Two buttons (up/down) for the docking game on `DOCK_BTN_UP_PIN` / `DOCK_BTN_DOWN_PIN`
+- `mpremote` on the development machine
 
-## Konfiguration
+## Configuration
 
-Alle Einstellungen liegen in [`config.py`](config.py), u. a.:
+All settings live in [`config.py`](config.py), including:
 
 - **Hardware:** `LED_PIN`, `LED_COUNT`, `DISPLAY_WIDTH/HEIGHT`, `DEFAULT_BRIGHTNESS`
-- **Netzwerk:** `WIFI_SSID`, `WIFI_PASSWORD`, `UDP_PORT`
-- **Countdown-Farben/Schwellen:** `WARNING_THRESHOLD_S`, `CRITICAL_THRESHOLD_S`
-- **Docking-Timing/Geometrie:** `DOCK_*`-Konstanten
+- **Network:** `WIFI_SSID`, `WIFI_PASSWORD`, `UDP_PORT`
+- **Countdown colors/thresholds:** `WARNING_THRESHOLD_S`, `CRITICAL_THRESHOLD_S`
+- **Docking timing/geometry:** the `DOCK_*` constants
 
 ## Deployment
 
 ```powershell
-# Alle Dateien auf den Pico kopieren
+# Copy all files onto the Pico
 mpremote cp config.py display.py netsync.py countdown.py scroller.py main.py docking.py :
 
-# Firmware (neu) starten
+# (Re)start the firmware
 mpremote reset
 ```
 
-Nach einem (Soft-)Reset startet automatisch `main.py`.
+After a (soft) reset, `main.py` starts automatically.
 
-## Lizenz
+## License
 
-Open Source unter der MIT-Lizenz. Teil des TU-Berlin HIB Space Camp Projekts.
+Open source under the MIT License. Part of the TU Berlin HIB Space Camp project.

@@ -91,8 +91,13 @@ class UdpListener:
         self.last_sender = None   # (ip, port) of the most recent packet
 
     def poll(self):
-        """Return the most recent parsed command dict, or None if nothing waiting."""
+        """Return the most recent parsed command dict, or None if nothing waiting.
+
+        Countdown broadcasts (start/sync) are received here too; a game/reset
+        command arriving in the same batch is preserved so it is never dropped.
+        """
         latest = None
+        important = None
         while True:
             try:
                 data, addr = self.sock.recvfrom(256)
@@ -100,10 +105,13 @@ class UdpListener:
                 break  # no more datagrams
             self.last_sender = addr
             try:
-                latest = json.loads(data)
+                msg = json.loads(data)
             except (ValueError, TypeError):
                 continue  # ignore malformed packets
-        return latest
+            latest = msg
+            if isinstance(msg, dict) and msg.get("cmd") in ("game", "reset"):
+                important = msg
+        return important or latest
 
     def send(self, payload, addr=None):
         """Send a JSON payload back (defaults to the last sender's IP)."""

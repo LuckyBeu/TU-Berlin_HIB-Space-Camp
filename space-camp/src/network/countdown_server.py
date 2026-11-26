@@ -21,7 +21,10 @@ from config.settings import UDP_PORT, AP_BIND_IP, BROADCAST_ADDR, SYNC_INTERVAL
 
 
 class CountdownServer:
+    """Authoritative countdown clock that broadcasts state to the Pico slaves."""
+
     def __init__(self, port=UDP_PORT):
+        """Bind the broadcast socket and start the background sync thread."""
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -43,6 +46,7 @@ class CountdownServer:
         self._sync_thread.start()
 
     def _send(self, payload):
+        """Broadcast a JSON payload to all slaves on the subnet."""
         data = json.dumps(payload).encode()
         print("[server] sending to {}:{} -> {}".format(BROADCAST_ADDR, self.port, payload))  # DEBUG
         self.sock.sendto(data, (BROADCAST_ADDR, self.port))
@@ -66,6 +70,7 @@ class CountdownServer:
             self._tick_unlocked()
 
     def start(self, seconds):
+        """Start a new countdown of the given length and broadcast it."""
         with self._lock:
             self.remaining_ms = int(seconds * 1000)
             self.running = True
@@ -73,12 +78,14 @@ class CountdownServer:
             self._send({"cmd": "start", "ms": self.remaining_ms})
 
     def pause(self):
+        """Pause the countdown and tell the slaves to hold."""
         with self._lock:
             self._tick_unlocked()
             self.running = False
             self._send({"cmd": "pause"})
 
     def resume(self):
+        """Resume a paused countdown if time remains."""
         with self._lock:
             if self.remaining_ms > 0:
                 self.running = True
@@ -86,6 +93,7 @@ class CountdownServer:
                 self._send({"cmd": "resume"})
 
     def reset(self):
+        """Clear the countdown back to idle on the server and slaves."""
         with self._lock:
             self.running = False
             self.remaining_ms = 0
@@ -99,11 +107,13 @@ class CountdownServer:
             return self.remaining_ms
 
     def is_running(self):
+        """True while the countdown is actively counting down."""
         with self._lock:
             self._tick_unlocked()
             return self.running
 
     def _sync_loop(self):
+        """Background thread: periodically broadcast the authoritative time."""
         while not self._stop:
             time.sleep(SYNC_INTERVAL)
             with self._lock:
@@ -112,6 +122,7 @@ class CountdownServer:
                     self._send({"cmd": "sync", "ms": self.remaining_ms})
 
     def close(self):
+        """Stop the sync thread and close the socket."""
         self._stop = True
         self.sock.close()
 

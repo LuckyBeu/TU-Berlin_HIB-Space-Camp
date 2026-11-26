@@ -31,4 +31,5 @@ KABEL_FRAME_MS = 20               # main loop frame interval
 KABEL_BLINK_MS = 350              # on/off half-period of the current target LED
 KABEL_SENSE_SETTLE_US = 120       # settle time before reading a sensed pin
 KABEL_CONNECT_STABLE_MS = 150     # a connection must hold this long to count
-KABEL_GAME_DURATION_MS = 120000   # safety timeout -> game lost
+KABEL_GAME_DURATION_MS = 90000    # fallback only (Pi unreachable); the real
+                                  # time limit is KABELSALAT_TIME on the Pi
