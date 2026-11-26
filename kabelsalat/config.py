@@ -21,7 +21,6 @@ LED_2_5 = 9               # GPIO for LED 2.5
 WIFI_SSID = "SpaceCamp"       # Access Point SSID (Raspberry Pi 3)
 WIFI_PASSWORD = "spacecamp123"
 UDP_PORT = 5005               # Port for countdown broadcasts
-WIFI_CONNECT_TIMEOUT = 15     # seconds
 
 
 # ===== KABELSALAT GAME =====

@@ -64,11 +64,6 @@ class CountdownServer:
             if self.remaining_ms == 0:
                 self.running = False
 
-    def tick(self):
-        """Thread-safe refresh of remaining_ms. Safe to call from outside."""
-        with self._lock:
-            self._tick_unlocked()
-
     def start(self, seconds):
         """Start a new countdown of the given length and broadcast it."""
         with self._lock:
@@ -99,18 +94,6 @@ class CountdownServer:
             self.remaining_ms = 0
             self._ref = None
             self._send({"cmd": "reset"})
-
-    def get_remaining_ms(self):
-        """Return the current remaining time in ms (thread-safe snapshot)."""
-        with self._lock:
-            self._tick_unlocked()
-            return self.remaining_ms
-
-    def is_running(self):
-        """True while the countdown is actively counting down."""
-        with self._lock:
-            self._tick_unlocked()
-            return self.running
 
     def _sync_loop(self):
         """Background thread: periodically broadcast the authoritative time."""

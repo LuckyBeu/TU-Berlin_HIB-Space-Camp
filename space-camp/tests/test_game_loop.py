@@ -1,29 +1,164 @@
-import unittest
-from src.game.game_loop import GameLoop
+"""GameLoop tests with fake glove, audio and countdown server (no hardware)."""
+import pytest
 
-class TestGameLoop(unittest.TestCase):
+from game.game_loop import GameLoop
+from game.stations import Station
 
-    def setUp(self):
-        self.game_loop = GameLoop()
+BUTTONS = ["button1", "button2", "button3", "button4"]
 
-    def test_initialization(self):
-        self.assertIsNotNone(self.game_loop)
 
-    def test_start_game(self):
-        self.game_loop.start_game()
-        self.assertTrue(self.game_loop.is_running)
+class FakeGlove:
+    """Replays a scripted list of pressed-button sets, one per read."""
 
-    def test_play_audio_on_action(self):
-        self.game_loop.play_audio_on_action('button_press')
-        self.assertIn('button_press_audio', self.game_loop.played_audio)
+    def __init__(self, script=None):
+        self.script = list(script or [])
+        self.leds = {}
+        self.cleaned_up = False
 
-    def test_check_user_input(self):
-        self.game_loop.check_user_input('valid_input')
-        self.assertTrue(self.game_loop.is_input_valid)
+    def read_buttons(self):
+        pressed = self.script.pop(0) if self.script else set()
+        return {b: b in pressed for b in BUTTONS}
 
-    def test_end_game(self):
-        self.game_loop.end_game()
-        self.assertFalse(self.game_loop.is_running)
+    def set_led(self, name, on):
+        self.leds[name] = on
 
-if __name__ == '__main__':
-    unittest.main()
+    def all_leds_off(self):
+        for name in list(self.leds):
+            self.leds[name] = False
+
+    def cleanup(self):
+        self.cleaned_up = True
+
+
+class FakeAudio:
+    def __init__(self):
+        self.played = []
+        self.loop = None
+
+    def play(self, name):
+        self.played.append(name)
+
+    def start_loop(self, name):
+        self.loop = name
+
+    def stop_loop(self):
+        self.loop = None
+
+
+class FakeServer:
+    def __init__(self, results=None):
+        self.results = dict(results or {})
+        self.calls = []
+        self._mode = None
+
+    def start(self, seconds):
+        self.calls.append(("start", seconds))
+
+    def reset(self):
+        self.calls.append(("reset",))
+
+    def start_game(self, mode):
+        self._mode = mode
+        self.calls.append(("game", mode))
+
+    def wait_for_result(self, timeout):
+        self.calls.append(("wait", self._mode, timeout))
+        return self.results.get(self._mode)
+
+
+def press(button):
+    """Glove script for one clean press: detect, debounce re-read, release."""
+    return [{button}, {button}, set()]
+
+
+def make_loop(glove=None, server=None, stations=None, yoga_time=5):
+    return GameLoop(
+        glove or FakeGlove(), FakeAudio(),
+        countdown_time=10, debounce_time=0,
+        countdown_server=server or FakeServer(),
+        stations=stations if stations is not None else [],
+        finger_yoga_time=yoga_time, kabelsalat_time=60,
+    )
+
+
+# -- Finger Yoga ------------------------------------------------------------
+
+def test_finger_yoga_correct_sequence_wins():
+    seq = ["button1", "button3", "button2"]
+    glove = FakeGlove(sum((press(b) for b in seq), []))
+    server = FakeServer()
+    loop = make_loop(glove, server)
+    assert loop.run_finger_yoga(Station("FY", "exercise_1", sequence=seq)) is True
+    assert server.calls == [("start", 5), ("reset",)]
+
+
+def test_finger_yoga_wrong_button_loses():
+    glove = FakeGlove(press("button2"))
+    loop = make_loop(glove)
+    assert loop.run_finger_yoga(Station("FY", "exercise_1", sequence=["button1"])) is False
+
+
+def test_finger_yoga_timeout_loses():
+    loop = make_loop(FakeGlove(), yoga_time=0.05)
+    assert loop.run_finger_yoga(Station("FY", "exercise_1", sequence=["button1"])) is False
+
+
+# -- Pico minigames ---------------------------------------------------------
+
+def test_kabelsalat_hard_limit_without_grace():
+    server = FakeServer({"kabelsalat": True})
+    loop = make_loop(server=server)
+    assert loop.run_minigame(Station("K", "exercise_2", mode="kabelsalat")) is True
+    assert server.calls == [
+        ("game", "kabelsalat"), ("start", 60), ("wait", "kabelsalat", 60), ("reset",)]
+
+
+def test_kabelsalat_timeout_loses():
+    server = FakeServer({})  # no result -> None
+    loop = make_loop(server=server)
+    assert loop.run_minigame(Station("K", "exercise_2", mode="kabelsalat")) is False
+    assert server.calls[-1] == ("reset",)
+
+
+def test_docking_keeps_grace_and_no_countdown():
+    server = FakeServer({"docking": False})
+    loop = make_loop(server=server)
+    assert loop.run_minigame(Station("D", "exercise_3", mode="docking", duration=60)) is False
+    assert server.calls == [("game", "docking"), ("wait", "docking", 70)]
+
+
+# -- Full mission -----------------------------------------------------------
+
+def mission(server_results, yoga_seq=("button1", "button2")):
+    glove = FakeGlove(sum((press(b) for b in yoga_seq), []))
+    stations = [
+        Station("Finger Yoga", "exercise_1", mode="finger_yoga", sequence=list(yoga_seq)),
+        Station("Kabelsalat", "exercise_2", mode="kabelsalat"),
+        Station("Docking", "exercise_3", mode="docking", duration=60),
+    ]
+    loop = make_loop(glove, FakeServer(server_results), stations)
+    loop.run()
+    return loop, glove
+
+
+def test_full_mission_win():
+    loop, glove = mission({"kabelsalat": True, "docking": True})
+    assert loop.audio.played == [
+        "intro", "exercise_1", "exercise_2", "exercise_3", "congrats"]
+    assert loop.audio.loop is None
+    assert glove.cleaned_up
+
+
+def test_full_mission_lost_at_kabelsalat():
+    loop, glove = mission({"kabelsalat": False, "docking": True})
+    assert loop.audio.played == ["intro", "exercise_1", "exercise_2", "game_over"]
+    assert glove.cleaned_up
+
+
+def test_unknown_mode_raises_and_cleans_up():
+    glove = FakeGlove()
+    loop = make_loop(glove, stations=[Station("X", "exercise_1", mode="bogus")])
+    with pytest.raises(ValueError):
+        loop.run()
+    assert glove.cleaned_up
+    assert loop.audio.loop is None

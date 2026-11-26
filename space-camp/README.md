@@ -42,11 +42,9 @@ space-camp
 │   ├── main.py                     # entry point
 │   ├── game
 │   │   ├── game_loop.py            # mission flow
-│   │   ├── countdown.py            # game-level handle for the networked countdown
-│   │   └── stations.py            # station/exercise definitions
+│   │   └── stations.py             # station/exercise definitions
 │   ├── hardware
-│   │   ├── glove.py                # glove (buttons/LEDs via GPIO)
-│   │   └── buttons.py              # alternative gpiozero button handler
+│   │   └── glove.py                # glove (buttons/LEDs via GPIO)
 │   ├── audio
 │   │   └── audio_player.py         # audio playback via aplay
 │   ├── network
@@ -55,7 +53,7 @@ space-camp
 │       └── settings.py             # pins, network, timing, audio paths
 ├── assets
 │   └── audio                       # audio tracks (large files kept out of Git)
-├── tests
+├── tests                           # pytest, uses fakes (no hardware needed)
 ├── pyproject.toml
 ├── requirements.txt
 └── README.md
@@ -66,9 +64,9 @@ space-camp
 All settings live in [`src/config/settings.py`](src/config/settings.py):
 
 - **Network:** `UDP_PORT`, `BROADCAST_ADDR`, `AP_BIND_IP`, `SYNC_INTERVAL`
-- **Timing:** `COUNTDOWN_TIME` (generic combo task), `FINGER_YOGA_TIME`
-  (total Finger Yoga time), `KABELSALAT_TIME` (total Kabelsalat time),
-  `BUTTON_DEBOUNCE_TIME`
+- **Timing:** `FINGER_YOGA_TIME` (total Finger Yoga time), `KABELSALAT_TIME`
+  (total Kabelsalat time, hard limit), `COUNTDOWN_TIME` (fallback for stations
+  without their own duration), `BUTTON_DEBOUNCE_TIME`
 - **GPIO:** `BUTTON_PINS`, `LED_PINS` (glove)
 - **Audio:** `AUDIO_TRACKS` (name → WAV path)
 
@@ -167,8 +165,12 @@ python3 main.py
 
 ## Tests
 
+The tests replace glove, audio and network with fakes, so they also run on a
+normal PC (no Raspberry Pi, `RPi.GPIO` or `aplay` required):
+
 ```bash
 cd space-camp
+pip install pytest
 python3 -m pytest tests/
 ```
 

@@ -147,10 +147,6 @@ class DockingGame:
         return False
 
     # -- rendering ----------------------------------------------------------
-    def _px(self, x, y, color):
-        """Set a pixel, flipping Y so row 0 is the TOP of the display."""
-        self.d.set_pixel(x, (self.H - 1) - y, color)
-
     def _draw(self, station_x=None):
         """Render obstacles, the optional station, and the rocket to the matrix."""
         self.d.clear()

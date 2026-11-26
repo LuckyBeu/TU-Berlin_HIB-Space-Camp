@@ -78,7 +78,6 @@ A MicroPython slave running on a Raspberry Pi Pico 2 W. The player must connect 
 - `game.py` — wiring game logic (`run()` → returns win/lose).
 - `netsync.py` — UDP listener/sender.
 - `config.py` — LED/button GPIO pins, network settings, timing.
-- `test_local.py` — local test without the Pi/network.
 
 **Deploy (example):**
 ```bash

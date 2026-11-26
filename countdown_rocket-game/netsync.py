@@ -10,23 +10,7 @@ Protocol: the Raspberry Pi broadcasts newline-terminated JSON over UDP:
 import network
 import socket
 import json
-import time
 import config
-
-
-def connect_wifi():
-    """Connect to the Raspberry Pi access point (blocking). Returns the WLAN object."""
-    wlan = network.WLAN(network.STA_IF)
-    wlan.active(True)
-    if not wlan.isconnected():
-        wlan.connect(config.WIFI_SSID, config.WIFI_PASSWORD)
-        deadline = time.ticks_add(time.ticks_ms(), config.WIFI_CONNECT_TIMEOUT * 1000)
-        while not wlan.isconnected():
-            if time.ticks_diff(deadline, time.ticks_ms()) <= 0:
-                raise RuntimeError("WiFi connection timeout")
-            time.sleep_ms(200)
-    print("WiFi connected:", wlan.ifconfig())
-    return wlan
 
 
 def scan_networks():

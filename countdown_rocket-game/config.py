@@ -14,7 +14,6 @@ DEFAULT_BRIGHTNESS = 0.1  # 0.0 to 1.0
 WIFI_SSID = "SpaceCamp"       # Access Point SSID (Raspberry Pi 3)
 WIFI_PASSWORD = "spacecamp123"
 UDP_PORT = 5005               # Port for countdown broadcasts
-WIFI_CONNECT_TIMEOUT = 15     # seconds
 
 # ===== COLOR DEFINITIONS (R, G, B) =====
 RED = (255, 0, 0)
@@ -108,7 +107,6 @@ DOCK_GAME_DURATION_MS = 60000     # 60s safety timeout
 # Buttons (local to the Pico)
 DOCK_BTN_UP_PIN = 15
 DOCK_BTN_DOWN_PIN = 16
-DOCK_BTN_DEBOUNCE_MS = 20
 
 # Docking colors (reuse existing color constants)
 DOCK_COLOR_ROCKET = WHITE

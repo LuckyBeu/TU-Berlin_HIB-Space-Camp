@@ -1,6 +1,5 @@
 """Non-blocking horizontal text scroller for the 32x8 matrix."""
 import time
-import config
 
 
 class TextScroller:

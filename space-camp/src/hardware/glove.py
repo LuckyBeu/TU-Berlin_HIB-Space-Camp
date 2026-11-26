@@ -32,11 +32,6 @@ class Glove:
         """Turn a single named LED on or off."""
         GPIO.output(self.led_pins[name], GPIO.HIGH if on else GPIO.LOW)
 
-    def set_leds(self, names, on=True):
-        """Turn each LED in names on (or off)."""
-        for name in names:
-            self.set_led(name, on)
-
     def all_leds_off(self):
         """Turn every glove LED off."""
         for name in self.led_pins:
