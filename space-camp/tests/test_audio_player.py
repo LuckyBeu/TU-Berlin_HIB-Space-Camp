@@ -19,6 +19,32 @@ def test_play_calls_aplay(track):
     run.assert_called_once_with(["aplay", "-q", track])
 
 
+def test_mp3_uses_mpg123(tmp_path):
+    path = tmp_path / "welcome.MP3"
+    path.write_bytes(b"ID3")
+    player = AudioPlayer({"intro": str(path)})
+    with mock.patch("audio.audio_player.subprocess.run") as run:
+        player.play("intro")
+    run.assert_called_once_with(["mpg123", "-q", "-o", "alsa", str(path)])
+
+
+def test_unsupported_format_raises(tmp_path):
+    path = tmp_path / "intro.ogg"
+    path.write_bytes(b"OggS")
+    with pytest.raises(ValueError):
+        AudioPlayer({"intro": str(path)}).play("intro")
+
+
+def test_configured_tracks_exist_and_are_supported():
+    """Every track in settings must exist and have a supported format."""
+    import os
+    from audio.audio_player import PLAYERS
+    from config.settings import AUDIO_TRACKS
+    for name, path in AUDIO_TRACKS.items():
+        assert os.path.splitext(path)[1].lower() in PLAYERS, name
+        assert os.path.exists(path), "{} -> {}".format(name, path)
+
+
 def test_unknown_track_raises():
     with pytest.raises(ValueError):
         AudioPlayer({}).play("nope")

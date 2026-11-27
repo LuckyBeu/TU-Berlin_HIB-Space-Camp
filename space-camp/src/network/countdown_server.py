@@ -48,7 +48,8 @@ class CountdownServer:
     def _send(self, payload):
         """Broadcast a JSON payload to all slaves on the subnet."""
         data = json.dumps(payload).encode()
-        print("[server] sending to {}:{} -> {}".format(BROADCAST_ADDR, self.port, payload))  # DEBUG
+        if payload.get("cmd") != "sync":  # sync is sent every second -> too noisy
+            print("[server] sending to {}:{} -> {}".format(BROADCAST_ADDR, self.port, payload))
         self.sock.sendto(data, (BROADCAST_ADDR, self.port))
 
     def _tick_unlocked(self):

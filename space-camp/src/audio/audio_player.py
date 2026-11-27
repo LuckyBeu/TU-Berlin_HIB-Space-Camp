@@ -1,14 +1,25 @@
-"""Audio playback via `aplay`, with background looping support."""
+"""Audio playback via command-line players, with background looping support.
+
+The player is chosen by file extension:
+  - .wav -> `aplay` (ALSA, preinstalled on Raspberry Pi OS)
+  - .mp3 -> `mpg123` (install with `sudo apt install mpg123`)
+"""
 import subprocess
 import os
 import threading
 
+# Player command per file extension; the file path is appended.
+PLAYERS = {
+    ".wav": ["aplay", "-q"],
+    ".mp3": ["mpg123", "-q", "-o", "alsa"],
+}
+
 
 class AudioPlayer:
-    """Plays named WAV tracks, optionally looping one in the background."""
+    """Plays named WAV/MP3 tracks, optionally looping one in the background."""
 
     def __init__(self, tracks):
-        """tracks: dict mapping a track name to its WAV file path."""
+        """tracks: dict mapping a track name to its audio file path."""
         self.tracks = tracks
         self._loop_stop = None
         self._loop_thread = None
@@ -23,26 +34,32 @@ class AudioPlayer:
             raise FileNotFoundError(f"Audio file not found: {path}")
         return path
 
+    @staticmethod
+    def _command(path):
+        """Build the player command line for a file, based on its extension."""
+        ext = os.path.splitext(path)[1].lower()
+        if ext not in PLAYERS:
+            raise ValueError(f"Unsupported audio format '{ext}': {path}")
+        return PLAYERS[ext] + [path]
+
     def play(self, name, blocking=True):
         """Play a track; blocks until done, or returns the Popen if non-blocking."""
-        path = self._resolve(name)
-
-        # aplay handles .wav files and is available on Raspberry Pi OS
+        cmd = self._command(self._resolve(name))
         if blocking:
-            subprocess.run(["aplay", "-q", path])
+            subprocess.run(cmd)
         else:
-            return subprocess.Popen(["aplay", "-q", path])
+            return subprocess.Popen(cmd)
 
     def start_loop(self, name):
         """Play a track on repeat in the background until stop_loop() is called."""
-        path = self._resolve(name)
+        cmd = self._command(self._resolve(name))
         self.stop_loop()
 
         stop = threading.Event()
 
         def _loop():
             while not stop.is_set():
-                self._loop_proc = subprocess.Popen(["aplay", "-q", path])
+                self._loop_proc = subprocess.Popen(cmd)
                 self._loop_proc.wait()
 
         self._loop_stop = stop
