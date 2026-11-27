@@ -65,13 +65,12 @@ Raspberry Pi (AP, game master)  ──UDP:5005──▶  Pico 2 W (this firmware
 
 ## Network Protocol
 
-All messages are newline-free JSON objects over UDP on port **5005** on the
-Pi's `192.168.4.x` network.
+One JSON object per UDP datagram on port **5005** on the Pi's
+`192.168.4.x` network.
 
 | Message | Direction | Payload |
 |---------|-----------|---------|
 | Start countdown | Pi → Pico | `{"cmd":"start","ms":<remaining>}` |
-| Pause / Resume | Pi → Pico | `{"cmd":"pause"}` / `{"cmd":"resume"}` |
 | Correct drift | Pi → Pico | `{"cmd":"sync","ms":<remaining>}` |
 | Reset (idle) | Pi → Pico | `{"cmd":"reset"}` |
 | Start game | Pi → Pico | `{"cmd":"game","mode":"docking"}` |

@@ -62,13 +62,9 @@ class AudioPlayer:
             raise ValueError(f"Unsupported audio format '{ext}': {path}")
         return PLAYERS[ext] + [path]
 
-    def play(self, name, blocking=True):
-        """Play a track; blocks until done, or returns the Popen if non-blocking."""
-        cmd = self._command(self._resolve(name))
-        if blocking:
-            subprocess.run(cmd)
-        else:
-            return subprocess.Popen(cmd)
+    def play(self, name):
+        """Play a track and block until it has finished."""
+        subprocess.run(self._command(self._resolve(name)))
 
     def start_loop(self, name):
         """Play a track on repeat in the background until stop_loop() is called."""

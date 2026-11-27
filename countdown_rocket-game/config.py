@@ -83,7 +83,7 @@ FONT_5X7 = {
 DISPLAY_FPS = 30          # frames per second for rendering
 
 # ---------------------------------------------------------------------------
-# Docking minigame (station 2)
+# Docking minigame (mission station 3)
 # ---------------------------------------------------------------------------
 DOCK_FIELD_WIDTH = 32
 DOCK_FIELD_HEIGHT = 8
@@ -95,11 +95,11 @@ DOCK_START_ROW = 3                # start mid-field (room to maneuver up/down)
 DOCK_SCROLL_INTERVAL_MS = 200     # world scrolls 1px every 0.2s (5 px/s)
 DOCK_GRAVITY_ENABLED = False      # gravity off for now (manual up/down only)
 DOCK_GRAVITY_INTERVAL_MS = 1000   # gentler: 1 row down every 1.0s
-DOCK_OBSTACLE_SPAWN_MS = 2000     # new obstacle every 3.0s (half as many)
+DOCK_OBSTACLE_SPAWN_MS = 2000     # new obstacle every 2.0s
 DOCK_OBSTACLE_V_INTERVAL_MS = 400 # obstacle moves 1 row vertically every 0.4s
 
 # Phase 2: docking (station slides in on the right, rocket drives toward it)
-DOCK_STATION_APPEAR_MS = 10000     # TEMP: station appears at 8s for quick testing
+DOCK_STATION_APPEAR_MS = 10000    # flight phase length: station appears after 10s
 DOCK_APPROACH_INTERVAL_MS = 300   # rocket moves 1px right every 0.3s
 DOCK_STATION_SLIDE_MS = 300       # station slides in 1px every 0.3s (5px = 1.5s)
 DOCK_NAV_BLINK_MS = 500           # on/off period of the red position lights

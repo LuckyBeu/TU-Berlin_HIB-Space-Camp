@@ -37,8 +37,9 @@ The mission consists of three exercises, played in a fixed order:
 | 2 | **Kabelsalat** | Kabelsalat Pico | Connect the cables in the correct order. |
 | 3 | **Docking** | Rocket Pico | Fly a rocket through obstacles and dock at the station. |
 
-All three completed → **success** (congrats audio). Failing any exercise →
-**game over**.
+Before each task the Pi pauses (`TASK_PAUSE_TIME`) and plays the task
+announcement; after a won task it plays that task's win track. All three
+completed → **success** (final win track). Failing any exercise → **game over**.
 
 ## Project Structure
 
@@ -52,13 +53,14 @@ space-camp
 │   ├── hardware
 │   │   └── glove.py                # glove (buttons/LEDs via GPIO)
 │   ├── audio
-│   │   └── audio_player.py         # audio playback via aplay
+│   │   └── audio_player.py         # audio playback (mpg123 / aplay), volume
 │   ├── network
-│   │   └── countdown_server.py     # UDP server (countdown + mini-game start)
+│   │   └── countdown_server.py     # UDP server (countdown, minigames, start button)
 │   └── config
 │       └── settings.py             # pins, network, timing, audio paths
 ├── assets
-│   └── audio                       # audio tracks (large files kept out of Git)
+│   └── audio                       # MP3 tracks (referenced in settings.py)
+├── deploy                          # systemd autostart service + installer
 ├── tests                           # pytest, uses fakes (no hardware needed)
 ├── pyproject.toml
 ├── requirements.txt
@@ -69,7 +71,7 @@ space-camp
 
 All settings live in [`src/config/settings.py`](src/config/settings.py):
 
-- **Network:** `UDP_PORT`, `BROADCAST_ADDR`, `AP_BIND_IP`, `SYNC_INTERVAL`
+- **Network:** `UDP_PORT`, `BROADCAST_ADDR`, `AP_BIND_IP`, `AP_BIND_TIMEOUT`, `SYNC_INTERVAL`
 - **Timing:** `FINGER_YOGA_TIME` (total Finger Yoga time), `KABELSALAT_TIME`
   (total Kabelsalat time, hard limit), `COUNTDOWN_TIME` (fallback for stations
   without their own duration), `BUTTON_DEBOUNCE_TIME`, `TASK_PAUSE_TIME`
@@ -86,7 +88,7 @@ UDP on port **5005** on the Pi's `192.168.4.x` network.
 | Message | Direction | Payload |
 |---------|-----------|---------|
 | Countdown | Pi → Pico | `{"cmd":"start"\|"sync","ms":<remaining>}` |
-| Pause/Resume/Reset | Pi → Pico | `{"cmd":"pause"\|"resume"\|"reset"}` |
+| Reset / abort | Pi → Pico | `{"cmd":"reset"}` |
 | Start game | Pi → Pico | `{"cmd":"game","mode":"kabelsalat"\|"docking"}` |
 | Result | Pico → Pi | `{"cmd":"result","win":true\|false}` |
 | Start mission | Rocket Pico → Pi | `{"cmd":"start_mission"}` |
@@ -96,9 +98,10 @@ UDP on port **5005** on the Pi's `192.168.4.x` network.
 1. **Hardware:** Wire the glove buttons/LEDs to the GPIO pins from `settings.py`.
 2. **Access point:** Set up the Raspberry Pi as the `SpaceCamp` AP (`192.168.4.1`).
    See [Access Point Setup](#access-point-setup) below.
-3. **Dependencies:** `pip install -r requirements.txt`.
-4. **Audio:** Copy the tracks into `assets/audio/` (large files are not in Git).
-5. **Picos:** Flash and power on both Pico slaves (they auto-connect to the AP).
+3. **Dependencies:** `pip install -r requirements.txt` and `sudo apt install mpg123`
+   (MP3 playback; the audio tracks are part of the repository).
+4. **Picos:** Flash and power on both Pico slaves (they auto-connect to the AP).
+5. **Autostart:** see [Autostart on boot](#autostart-on-boot).
 
 ## Access Point Setup
 
@@ -125,6 +128,10 @@ sudo nmcli connection modify SpaceCamp \
 
 # Start the AP automatically on boot
 sudo nmcli connection modify SpaceCamp connection.autoconnect yes
+
+# Disable WiFi power saving: with it on, the Pi's Broadcom chip in AP mode
+# drops the Picos (they get an IP but receive no packets)
+sudo nmcli connection modify SpaceCamp 802-11-wireless.powersave 2
 
 # Bring it up now
 sudo nmcli connection up SpaceCamp
@@ -165,6 +172,7 @@ The Pico firmware must use the same SSID/password (`SpaceCamp` /
 | Pi not at `192.168.4.1` | Re-apply `ipv4.addresses 192.168.4.1/24`, then `sudo nmcli connection up SpaceCamp`. |
 | Pico connects but gets no game command | Confirm `BROADCAST_ADDR=192.168.4.255` and that the server bound to `192.168.4.1` (see server startup log). |
 | AP doesn't start on boot | Ensure `connection.autoconnect yes` is set. |
+| Picos get an IP but are not reachable / keep reconnecting | Disable WiFi power saving (`802-11-wireless.powersave 2`, see above) and check the power supply: `vcgencmd get_throttled` should be `0x0` (undervoltage destabilises the WiFi chip). |
 
 ## Run
 

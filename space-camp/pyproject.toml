@@ -1,7 +1,7 @@
 [project]
 name = "space-camp"
 version = "0.1.0"
-description = "Add your description here"
+description = "Raspberry Pi game master of the TU Berlin HIB Space Camp (glove, audio, Pico minigames)"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = []

@@ -1,16 +1,9 @@
-"""Countdown master for the Raspberry Pi 3 (access point).
+"""UDP game server on the Raspberry Pi (access point 192.168.4.1).
 
-Broadcasts countdown commands over UDP so all Pico 2 W slaves stay in sync.
-Also sends periodic 'sync' packets with the authoritative remaining time to
-correct clock drift on the slaves.
-
-Usage (interactive):
-    python3 countdown_server.py
-    > start 60      # start a 60 second countdown
-    > pause
-    > resume
-    > reset
-    > quit
+- Broadcasts the countdown to the Pico displays ("start", "reset") plus a
+  "sync" packet every SYNC_INTERVAL seconds to correct clock drift.
+- Starts the minigames on the Picos ("game") and waits for their "result".
+- Waits for the start button on the rocket Pico ("start_mission").
 """
 import socket
 import json
@@ -29,8 +22,8 @@ class CountdownServer:
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.port = port
         self._bind_ap(bind_timeout)
-        self.port = UDP_PORT
 
         self.remaining_ms = 0
         self.running = False
@@ -53,7 +46,7 @@ class CountdownServer:
         waiting = False
         while True:
             try:
-                self.sock.bind((AP_BIND_IP, UDP_PORT))
+                self.sock.bind((AP_BIND_IP, self.port))
                 print("[server] bound to {} -> {}".format(AP_BIND_IP, self.sock.getsockname()))
                 return
             except OSError as e:
@@ -92,21 +85,6 @@ class CountdownServer:
             self.running = True
             self._ref = time.monotonic()
             self._send({"cmd": "start", "ms": self.remaining_ms})
-
-    def pause(self):
-        """Pause the countdown and tell the slaves to hold."""
-        with self._lock:
-            self._tick_unlocked()
-            self.running = False
-            self._send({"cmd": "pause"})
-
-    def resume(self):
-        """Resume a paused countdown if time remains."""
-        with self._lock:
-            if self.remaining_ms > 0:
-                self.running = True
-                self._ref = time.monotonic()
-                self._send({"cmd": "resume"})
 
     def reset(self):
         """Clear the countdown back to idle on the server and slaves."""
@@ -194,35 +172,3 @@ class CountdownServer:
         """
         return self._wait_for_cmd("start_mission", timeout) is not None
 
-
-def main():
-    """Standalone interactive test harness (not used by the game itself)."""
-    server = CountdownServer()
-    print("Countdown server (manual test). Commands: start <sec> | pause | resume | reset | quit")
-    try:
-        while True:
-            line = input("> ").strip().split()
-            if not line:
-                continue
-            cmd = line[0].lower()
-            if cmd == "start" and len(line) == 2:
-                server.start(float(line[1]))
-            elif cmd == "pause":
-                server.pause()
-            elif cmd == "resume":
-                server.resume()
-            elif cmd == "reset":
-                server.reset()
-            elif cmd in ("quit", "exit"):
-                break
-            else:
-                print("Unknown command")
-    except (KeyboardInterrupt, EOFError):
-        pass
-    finally:
-        server.close()
-        print("\nServer stopped.")
-
-
-if __name__ == "__main__":
-    main()

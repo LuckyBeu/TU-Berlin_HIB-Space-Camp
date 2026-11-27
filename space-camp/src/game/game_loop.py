@@ -1,3 +1,9 @@
+"""Mission flow: intro, the three stations in order, then win or game over.
+
+Per station: pause (TASK_PAUSE_TIME), task announcement, the task itself
+(Finger Yoga on the glove, or a minigame on a Pico), then its win track.
+A lost station plays "game_over" and ends the mission.
+"""
 import time
 
 from game.stations import create_stations

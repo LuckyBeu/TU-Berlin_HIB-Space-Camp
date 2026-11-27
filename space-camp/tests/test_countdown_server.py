@@ -110,3 +110,22 @@ def test_gives_up_when_access_point_never_comes():
             mock.patch.object(cs.time, "sleep"):
         with pytest.raises(RuntimeError):
             cs.CountdownServer(bind_timeout=0)
+
+
+def test_port_parameter_is_used_for_bind_and_send():
+    bound = []
+
+    class RecordingSocket(FakeSocket):
+        def bind(self, addr):
+            bound.append(addr)
+
+        def sendto(self, data, addr):
+            super().sendto(data, addr)
+            self.last_addr = addr
+
+    with mock.patch.object(cs.socket, "socket", RecordingSocket):
+        srv = cs.CountdownServer(port=6006)
+    srv.reset()
+    srv.close()
+    assert bound == [(cs.AP_BIND_IP, 6006)]
+    assert srv.sock.last_addr == (cs.BROADCAST_ADDR, 6006)

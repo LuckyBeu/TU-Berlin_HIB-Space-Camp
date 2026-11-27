@@ -1,11 +1,14 @@
-"""WiFi connection and non-blocking UDP command listener for the Pico 2 W.
+"""WiFi connection and non-blocking UDP listener/sender for the Pico 2 W.
 
-Protocol: the Raspberry Pi broadcasts newline-terminated JSON over UDP:
-    {"cmd": "start",  "ms": 60000}   -> start counting down from 60 s
-    {"cmd": "pause"}                 -> pause
-    {"cmd": "resume"}                -> resume
-    {"cmd": "reset"}                 -> back to idle (blank)
-    {"cmd": "sync",   "ms": 42350}   -> correct remaining time while running
+Protocol: one JSON object per UDP datagram on port config.UDP_PORT.
+Pi -> Picos (broadcast 192.168.4.255):
+    {"cmd": "game", "mode": "kabelsalat" | "docking"}  -> start a minigame
+    {"cmd": "start", "ms": 60000}  -> start the countdown display
+    {"cmd": "sync",  "ms": 42350}  -> correct the remaining time while running
+    {"cmd": "reset"}               -> back to idle / abort a running minigame
+Pico -> Pi (unicast):
+    {"cmd": "result", "win": true | false}  -> minigame finished
+    {"cmd": "start_mission"}                -> start button (rocket Pico only)
 """
 import network
 import socket
