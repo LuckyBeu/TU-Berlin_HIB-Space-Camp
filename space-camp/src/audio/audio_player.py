@@ -35,6 +35,26 @@ class AudioPlayer:
         return path
 
     @staticmethod
+    def set_volume_db(db, card, control):
+        """Set the ALSA mixer level in dB (affects all audio output).
+
+        Returns True on success. Failure (e.g. no amixer on a dev PC) is only
+        reported, the game keeps running at the current volume.
+        """
+        cmd = ["amixer", "-q", "-c", str(card), "sset", str(control),
+               "--", "{:.2f}dB".format(db)]
+        try:
+            result = subprocess.run(cmd, capture_output=True, text=True)
+        except FileNotFoundError:
+            print("[audio] amixer not found, volume unchanged")
+            return False
+        if result.returncode != 0:
+            print("[audio] could not set volume: {}".format(result.stderr.strip()))
+            return False
+        print("[audio] volume set to {:+.1f} dB ({} / {})".format(db, card, control))
+        return True
+
+    @staticmethod
     def _command(path):
         """Build the player command line for a file, based on its extension."""
         ext = os.path.splitext(path)[1].lower()

@@ -75,7 +75,9 @@ All settings live in [`src/config/settings.py`](src/config/settings.py):
   without their own duration), `BUTTON_DEBOUNCE_TIME`, `TASK_PAUSE_TIME`
   (pause before each task announcement, so the player can walk to the task)
 - **GPIO:** `BUTTON_PINS`, `LED_PINS` (glove)
-- **Audio:** `AUDIO_TRACKS` (name → WAV path)
+- **Audio:** `AUDIO_TRACKS` (name → MP3/WAV path), `AUDIO_VOLUME_DB` (output
+  level in dB, e.g. `-3.0`; set on the ALSA mixer `AUDIO_MIXER_CARD` /
+  `AUDIO_MIXER_CONTROL` at every start)
 
 ## Network Protocol
 

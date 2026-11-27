@@ -65,3 +65,20 @@ def test_loop_start_and_stop(track):
         player.stop_loop()
     popen.assert_called_with(["aplay", "-q", track])
     assert player._loop_thread is None
+
+
+def test_set_volume_db_calls_amixer():
+    done = mock.Mock(returncode=0, stderr="")
+    with mock.patch("audio.audio_player.subprocess.run", return_value=done) as run:
+        assert AudioPlayer.set_volume_db(-3, "Headphones", "PCM") is True
+    run.assert_called_once()
+    assert run.call_args[0][0] == [
+        "amixer", "-q", "-c", "Headphones", "sset", "PCM", "--", "-3.00dB"]
+
+
+def test_set_volume_db_failure_does_not_crash():
+    failed = mock.Mock(returncode=1, stderr="Invalid card")
+    with mock.patch("audio.audio_player.subprocess.run", return_value=failed):
+        assert AudioPlayer.set_volume_db(-3, "Nope", "PCM") is False
+    with mock.patch("audio.audio_player.subprocess.run", side_effect=FileNotFoundError):
+        assert AudioPlayer.set_volume_db(-3, "Headphones", "PCM") is False

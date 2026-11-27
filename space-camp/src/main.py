@@ -45,6 +45,8 @@ def main():
     """Wire up hardware, audio and network, then serve missions until Ctrl+C."""
     glove = Glove(settings.BUTTON_PINS, settings.LED_PINS)
     audio = AudioPlayer(settings.AUDIO_TRACKS)
+    audio.set_volume_db(settings.AUDIO_VOLUME_DB, settings.AUDIO_MIXER_CARD,
+                        settings.AUDIO_MIXER_CONTROL)
     countdown_server = CountdownServer()
     try:
         serve(countdown_server, lambda: new_mission(glove, audio, countdown_server))

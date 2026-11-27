@@ -17,6 +17,13 @@ AP_BIND_IP = "192.168.4.1"         # the Pi's AP interface address
 AP_BIND_TIMEOUT = 120              # seconds to wait for the AP address at boot
 SYNC_INTERVAL = 1.0  # seconds between sync packets
 
+# Audio volume: ALSA mixer level in dB, set at every program start.
+# 0.0 = unchanged hardware level, negative = quieter (-3.0 = 3 dB quieter),
+# max +4.0. Applies to all tracks (background, announcements, MP3 and WAV).
+AUDIO_VOLUME_DB = -3.0
+AUDIO_MIXER_CARD = "Headphones"   # ALSA card (Pi 3.5 mm jack); see `aplay -l`
+AUDIO_MIXER_CONTROL = "PCM"       # mixer control on that card; see `amixer scontrols`
+
 # Audio track file paths
 AUDIO_TRACKS = {
     "intro": os.path.join(AUDIO_DIR, "1_welcome.mp3"),                      # played at game start
@@ -35,7 +42,7 @@ COUNTDOWN_TIME = 10  # Fallback time for stations without their own duration
 FINGER_YOGA_TIME = 30  # Total time for the whole Finger Yoga sequence
 KABELSALAT_TIME = 60  # Total time for the Kabelsalat minigame
 BUTTON_DEBOUNCE_TIME = 0.2  # Debounce time in seconds for button presses
-TASK_PAUSE_TIME = 5  # Pause in seconds before each task announcement (after the
+TASK_PAUSE_TIME = 3  # Pause in seconds before each task announcement (after the
                      # intro / the previous win track) so the player can walk over
 
 # GPIO pin settings
