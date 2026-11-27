@@ -72,7 +72,8 @@ All settings live in [`src/config/settings.py`](src/config/settings.py):
 - **Network:** `UDP_PORT`, `BROADCAST_ADDR`, `AP_BIND_IP`, `SYNC_INTERVAL`
 - **Timing:** `FINGER_YOGA_TIME` (total Finger Yoga time), `KABELSALAT_TIME`
   (total Kabelsalat time, hard limit), `COUNTDOWN_TIME` (fallback for stations
-  without their own duration), `BUTTON_DEBOUNCE_TIME`
+  without their own duration), `BUTTON_DEBOUNCE_TIME`, `TASK_PAUSE_TIME`
+  (pause before each task announcement, so the player can walk to the task)
 - **GPIO:** `BUTTON_PINS`, `LED_PINS` (glove)
 - **Audio:** `AUDIO_TRACKS` (name → WAV path)
 

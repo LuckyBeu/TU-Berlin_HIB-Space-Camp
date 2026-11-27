@@ -172,3 +172,35 @@ def test_unknown_mode_raises_and_stops_audio():
     assert not glove.cleaned_up  # GPIO stays ready for the next mission
     assert not any(glove.leds.values())
     assert loop.audio.loop is None
+
+
+def test_pause_before_each_task_announcement():
+    """Pause after the intro and after each win track, not before the finale."""
+    from unittest import mock
+    import game.game_loop as gl
+
+    seq = ("button1", "button2")
+    glove = FakeGlove(sum((press(b) for b in seq), []))
+    stations = [
+        Station("Finger Yoga", "exercise_1", sequence=list(seq), win_track="exercise_1_win"),
+        Station("Kabelsalat", "exercise_2", mode="kabelsalat", win_track="exercise_2_win"),
+        Station("Docking", "exercise_3", mode="docking", duration=60),
+    ]
+    loop = make_loop(glove, FakeServer({"kabelsalat": True, "docking": True}), stations)
+    loop.task_pause = 7  # unique value to tell it apart from polling sleeps
+    events = loop.audio.played  # audio and pauses recorded in one timeline
+    real_sleep = gl.time.sleep
+
+    def fake_sleep(s):
+        if s == 7:
+            events.append("PAUSE")
+        else:
+            real_sleep(0)
+
+    with mock.patch.object(gl.time, "sleep", side_effect=fake_sleep):
+        loop.run()
+    assert events == [
+        "intro", "PAUSE",
+        "exercise_1", "exercise_1_win", "PAUSE",
+        "exercise_2", "exercise_2_win", "PAUSE",
+        "exercise_3", "congrats"]

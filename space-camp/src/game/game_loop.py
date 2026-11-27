@@ -8,8 +8,9 @@ class GameLoop:
 
     def __init__(self, glove, audio_player, countdown_time, debounce_time,
                  countdown_server=None, stations=None,
-                 finger_yoga_time=None, kabelsalat_time=None):
+                 finger_yoga_time=None, kabelsalat_time=None, task_pause=0):
         self.glove = glove
+        self.task_pause = task_pause  # seconds of silence before each task announcement
         self.audio = audio_player
         self.countdown_time = countdown_time
         self.debounce_time = debounce_time
@@ -126,6 +127,10 @@ class GameLoop:
             self.audio.play("intro")
 
             for station in self.stations:
+                # give the player time to walk to the next task
+                # (after the intro or the previous station's win track)
+                if self.task_pause > 0:
+                    time.sleep(self.task_pause)
                 print("Starting station:", station.name)
                 self.audio.play(station.audio_track)
 

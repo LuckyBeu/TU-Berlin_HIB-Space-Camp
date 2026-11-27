@@ -22,6 +22,7 @@ def new_mission(glove, audio, countdown_server):
         stations=create_stations(list(settings.BUTTON_PINS.keys())),
         finger_yoga_time=settings.FINGER_YOGA_TIME,
         kabelsalat_time=settings.KABELSALAT_TIME,
+        task_pause=settings.TASK_PAUSE_TIME,
     )
 
 
