@@ -16,6 +16,12 @@ def test_sequence_never_exceeds_max_repeat():
             assert not (seq[i] == seq[i - 1] == seq[i - 2])
 
 
+def test_finger_yoga_never_repeats_a_finger():
+    for _ in range(500):
+        seq = create_stations(BUTTONS)[0].sequence
+        assert all(a != b for a, b in zip(seq, seq[1:]))
+
+
 def test_create_stations_order_and_modes():
     stations = create_stations(BUTTONS)
     assert [s.mode for s in stations] == ["finger_yoga", "kabelsalat", "docking"]

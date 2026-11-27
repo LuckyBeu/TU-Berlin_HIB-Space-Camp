@@ -57,7 +57,8 @@ def create_stations(buttons=None):
         buttons: list of available button names for the finger-yoga sequence.
     """
     buttons = buttons or ["button1", "button2", "button3", "button4"]
-    yoga_sequence = generate_button_sequence(buttons, length=10, max_repeat=2)
+    # max_repeat=1: the same finger never comes twice in a row
+    yoga_sequence = generate_button_sequence(buttons, length=10, max_repeat=1)
 
     return [
         Station("Finger Yoga", "exercise_1", mode="finger_yoga",
