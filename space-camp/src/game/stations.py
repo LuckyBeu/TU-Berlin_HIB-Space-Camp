@@ -38,9 +38,12 @@ class Station:
     """One task in the mission sequence (finger-yoga, kabelsalat or docking)."""
 
     def __init__(self, name, audio_track, mode="finger_yoga",
-                 duration=None, sequence=None):
+                 duration=None, sequence=None, win_track=None):
+        """audio_track plays before the station, win_track (optional) after
+        it was completed successfully."""
         self.name = name
         self.audio_track = audio_track
+        self.win_track = win_track
         self.mode = mode
         self.duration = duration
         self.sequence = sequence or []
@@ -62,7 +65,9 @@ def create_stations(buttons=None):
 
     return [
         Station("Finger Yoga", "exercise_1", mode="finger_yoga",
-                sequence=yoga_sequence),
-        Station("Kabelsalat", "exercise_2", mode="kabelsalat"),  # time: settings.KABELSALAT_TIME
+                sequence=yoga_sequence, win_track="exercise_1_win"),
+        Station("Kabelsalat", "exercise_2", mode="kabelsalat",  # time: settings.KABELSALAT_TIME
+                win_track="exercise_2_win"),
+        # no win track: the mission's final "congrats" follows directly
         Station("Docking", "exercise_3", mode="docking", duration=60),
     ]

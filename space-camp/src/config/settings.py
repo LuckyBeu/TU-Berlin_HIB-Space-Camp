@@ -20,11 +20,13 @@ SYNC_INTERVAL = 1.0  # seconds between sync packets
 # Audio track file paths
 AUDIO_TRACKS = {
     "intro": os.path.join(AUDIO_DIR, "1_welcome.mp3"),                      # played at game start
-    "exercise_1": os.path.join(AUDIO_DIR, "2_aufgabe1.mp3"),            # before start task 1
-    "exercise_2": os.path.join(AUDIO_DIR, "3_aufgabe2.mp3"),            # before start task 2
-    "exercise_3": os.path.join(AUDIO_DIR, "4_aufgabe3.mp3"),            # before start task 3
+    "exercise_1": os.path.join(AUDIO_DIR, "2_task1.mp3"),            # before start task 1
+    "exercise_1_win": os.path.join(AUDIO_DIR, "3_task1_win.mp3"),        # task 1 completed
+    "exercise_2": os.path.join(AUDIO_DIR, "4_task2.mp3"),            # before start task 2
+    "exercise_2_win": os.path.join(AUDIO_DIR, "5_task2_win.mp3"),        # task 2 completed
+    "exercise_3": os.path.join(AUDIO_DIR, "6_task3.mp3"),            # before start task 3
     "game_over": os.path.join(AUDIO_DIR, "game_over.mp3"),              # game over
-    "congrats": os.path.join(AUDIO_DIR, "5_Geschafft.mp3"),             # game won
+    "congrats": os.path.join(AUDIO_DIR, "7_win.mp3"),             # game won
     "background": os.path.join(AUDIO_DIR, "0_helicopter-on-mars.mp3"),  # background noise
 }
 

@@ -137,8 +137,13 @@ class GameLoop:
                     raise ValueError("Unknown station mode: {!r}".format(station.mode))
 
                 if not success:
+                    print("Station '{}': LOST".format(station.name))
                     self.audio.play("game_over")
                     return
+
+                print("Station '{}': WIN".format(station.name))
+                if station.win_track:
+                    self.audio.play(station.win_track)
 
             self.audio.play("congrats")
 

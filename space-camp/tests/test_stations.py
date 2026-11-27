@@ -26,5 +26,13 @@ def test_create_stations_order_and_modes():
     stations = create_stations(BUTTONS)
     assert [s.mode for s in stations] == ["finger_yoga", "kabelsalat", "docking"]
     assert [s.audio_track for s in stations] == ["exercise_1", "exercise_2", "exercise_3"]
+    assert [s.win_track for s in stations] == ["exercise_1_win", "exercise_2_win", None]
     assert len(stations[0].sequence) == 10
     assert stations[2].duration == 60
+
+
+def test_win_tracks_are_configured():
+    from config.settings import AUDIO_TRACKS
+    for s in create_stations(BUTTONS):
+        for track in (s.audio_track, s.win_track):
+            assert track is None or track in AUDIO_TRACKS, track

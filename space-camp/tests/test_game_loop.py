@@ -132,8 +132,10 @@ def test_docking_keeps_grace_and_no_countdown():
 def mission(server_results, yoga_seq=("button1", "button2")):
     glove = FakeGlove(sum((press(b) for b in yoga_seq), []))
     stations = [
-        Station("Finger Yoga", "exercise_1", mode="finger_yoga", sequence=list(yoga_seq)),
-        Station("Kabelsalat", "exercise_2", mode="kabelsalat"),
+        Station("Finger Yoga", "exercise_1", mode="finger_yoga",
+                sequence=list(yoga_seq), win_track="exercise_1_win"),
+        Station("Kabelsalat", "exercise_2", mode="kabelsalat",
+                win_track="exercise_2_win"),
         Station("Docking", "exercise_3", mode="docking", duration=60),
     ]
     loop = make_loop(glove, FakeServer(server_results), stations)
@@ -144,7 +146,10 @@ def mission(server_results, yoga_seq=("button1", "button2")):
 def test_full_mission_win():
     loop, glove = mission({"kabelsalat": True, "docking": True})
     assert loop.audio.played == [
-        "intro", "exercise_1", "exercise_2", "exercise_3", "congrats"]
+        "intro",
+        "exercise_1", "exercise_1_win",
+        "exercise_2", "exercise_2_win",
+        "exercise_3", "congrats"]
     assert loop.audio.loop is None
     assert not glove.cleaned_up  # GPIO stays ready for the next mission
     assert not any(glove.leds.values())
@@ -152,7 +157,9 @@ def test_full_mission_win():
 
 def test_full_mission_lost_at_kabelsalat():
     loop, glove = mission({"kabelsalat": False, "docking": True})
-    assert loop.audio.played == ["intro", "exercise_1", "exercise_2", "game_over"]
+    # task 1 won -> its win track; task 2 lost -> no win track, game over
+    assert loop.audio.played == [
+        "intro", "exercise_1", "exercise_1_win", "exercise_2", "game_over"]
     assert not glove.cleaned_up  # GPIO stays ready for the next mission
     assert not any(glove.leds.values())
 
