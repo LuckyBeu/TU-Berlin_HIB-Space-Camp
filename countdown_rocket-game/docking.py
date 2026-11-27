@@ -146,6 +146,14 @@ class DockingGame:
                     return True
         return False
 
+    @staticmethod
+    def _dock_rows():
+        """Rows of the green docking zone. Used for drawing AND for the win
+        check, so every green LED the player sees is a valid docking spot."""
+        top = config.DOCK_TARGET_ROW - config.DOCK_ZONE_HEIGHT // 2
+        return [y for y in range(top, top + config.DOCK_ZONE_HEIGHT)
+                if 0 <= y < config.DOCK_FIELD_HEIGHT]
+
     # -- rendering ----------------------------------------------------------
     def _draw(self, station_x=None):
         """Render obstacles, the optional station, and the rocket to the matrix."""
@@ -157,14 +165,8 @@ class DockingGame:
                     self.d.set_pixel(x, y, config.DOCK_COLOR_OBSTACLE)
         # docking station (phase 2)
         if station_x is not None:
-            half = config.DOCK_ZONE_HEIGHT // 2
-            for dy in range(config.DOCK_ZONE_HEIGHT):
-                y = config.DOCK_TARGET_ROW - half + dy
-                if 0 <= y < self.H:
-                    self.d.set_pixel(station_x, y, config.DOCK_COLOR_STATION)
-            if 0 <= config.DOCK_TARGET_ROW < self.H:
-                self.d.set_pixel(station_x, config.DOCK_TARGET_ROW,
-                                 config.DOCK_COLOR_TARGET)
+            for y in self._dock_rows():
+                self.d.set_pixel(station_x, y, config.DOCK_COLOR_STATION)
         # rocket on top
         for (x, y) in self._rocket_cells():
             if 0 <= x < self.W and 0 <= y < self.H:
@@ -250,7 +252,7 @@ class DockingGame:
                         self.rocket_x += 1
                     else:
                         # rocket reached the station column -> check docking
-                        if self.rocket_row == config.DOCK_TARGET_ROW:
+                        if self.rocket_row in self._dock_rows():
                             self._flash(config.GREEN)
                             return True
                         else:

@@ -102,8 +102,9 @@ DOCK_OBSTACLE_V_INTERVAL_MS = 400 # obstacle moves 1 row vertically every 0.4s
 DOCK_STATION_APPEAR_MS = 10000     # TEMP: station appears at 8s for quick testing
 DOCK_APPROACH_INTERVAL_MS = 300   # rocket moves 1px right every 0.3s
 DOCK_STATION_X = 31               # station column (rightmost)
-DOCK_TARGET_ROW = 5               # fixed docking target row
-DOCK_ZONE_HEIGHT = 2              # green zone height (target highlighted)
+DOCK_TARGET_ROW = 5               # docking zone is centred on this row
+DOCK_ZONE_HEIGHT = 2              # green zone height; every green row docks
+                                  # (2 -> rows 4 and 5, 1 -> only row 5)
 
 # General
 DOCK_FRAME_INTERVAL_MS = 66       # ~15 FPS
@@ -117,4 +118,3 @@ DOCK_BTN_DOWN_PIN = 16
 DOCK_COLOR_ROCKET = WHITE
 DOCK_COLOR_OBSTACLE = MAGENTA
 DOCK_COLOR_STATION = GREEN
-DOCK_COLOR_TARGET = GREEN
