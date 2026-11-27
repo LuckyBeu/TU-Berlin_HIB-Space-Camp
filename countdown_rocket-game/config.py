@@ -14,6 +14,11 @@ DEFAULT_BRIGHTNESS = 0.1  # 0.0 to 1.0
 WIFI_SSID = "SpaceCamp"       # Access Point SSID (Raspberry Pi 3)
 WIFI_PASSWORD = "spacecamp123"
 UDP_PORT = 5005               # Port for countdown broadcasts
+PI_IP = "192.168.4.1"         # Raspberry Pi (AP); start requests go here directly
+
+# ===== START BUTTON =====
+# Pressing either docking button while idle (welcome banner) starts a mission.
+START_BTN_COOLDOWN_MS = 2000  # ignore further presses for this long
 
 # ===== COLOR DEFINITIONS (R, G, B) =====
 RED = (255, 0, 0)

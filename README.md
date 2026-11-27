@@ -26,7 +26,9 @@ The game guides players through a space mission with three exercises. A Raspberr
 
 ## Game Flow
 
-The mission consists of three exercises, played in sequence:
+A mission is started by pressing either button on the countdown/rocket Pico
+while its welcome banner is showing. It then consists of three exercises,
+played in sequence:
 
 | Exercise | Name | Runs on | Description |
 |----------|------|---------|-------------|
@@ -35,6 +37,7 @@ The mission consists of three exercises, played in sequence:
 | 3 | **Docking** | Rocket Pico | Fly a rocket through space, avoid obstacles, and dock at the station. |
 
 Completing all three → **success** (congrats audio). Failing any → **game over**.
+Afterwards the Pi waits for the next button press.
 
 ## Subprojects
 
@@ -42,9 +45,9 @@ Completing all three → **success** (congrats audio). Failing any → **game ov
 
 The central controller running on a Raspberry Pi (e.g. Model 3B+). It:
 
-- Runs the main game loop and station sequence.
+- Waits for the start button, runs a mission, then waits again (until Ctrl+C).
 - Reads the **glove** (fingertip buttons) and controls the glove LEDs.
-- Plays audio tracks via `aplay`.
+- Plays audio tracks via `aplay` (WAV) or `mpg123` (MP3).
 - Hosts the WiFi **Access Point** the Picos connect to.
 - Starts Pico mini-games over UDP and waits for their results.
 
@@ -89,6 +92,7 @@ mpremote connect COM_PORT run main.py
 
 A MicroPython slave on a second Pico 2 W driving a 32×8 WS2812 LED matrix. It shows a shared countdown and runs the **Docking** mini-game.
 
+- **Start button:** while idle, pressing either docking button asks the Pi to start a mission.
 - **Countdown:** displays a synchronized countdown driven by the Pi.
 - **Docking (`docking.py`):** two phases —
   1. *Flight*: the rocket dodges obstacles while the world scrolls.
@@ -114,6 +118,7 @@ All devices communicate over UDP on port **5005** on the `192.168.4.x` network (
 | Countdown | Pi → Pico | `{"cmd":"start"\|"sync","ms":<remaining>}` |
 | Reset | Pi → Pico | `{"cmd":"reset"}` |
 | Result | Pico → Pi | `{"cmd":"result","win":true\|false}` |
+| Start mission | Rocket Pico → Pi (unicast `192.168.4.1`) | `{"cmd":"start_mission"}` |
 
 Both Picos listen on the same port; each only reacts to its own `mode`.
 
@@ -122,7 +127,7 @@ Both Picos listen on the same port; each only reacts to its own `mode`.
 **Raspberry Pi (`space-camp`):**
 - Raspberry Pi OS, Python 3
 - Configured as a WiFi Access Point (`SpaceCamp`, `192.168.4.1`)
-- Audio output + `aplay`
+- Audio output + `aplay` and `mpg123` (`sudo apt install mpg123`)
 - Glove hardware (buttons + LEDs on GPIO)
 
 **Pico 2 W (`kabelsalat`, `countdown_rocket-game`):**
@@ -141,6 +146,7 @@ Both Picos listen on the same port; each only reacts to its own `mode`.
    cd space-camp/src
    python3 main.py
    ```
+6. Press a button on the rocket Pico to start a mission.
 
 ## Repository Structure
 

@@ -116,30 +116,63 @@ class CountdownServer:
         self._send({"cmd": "game", "mode": mode})
         print("[server] sent game start:", mode)
 
-    def wait_for_result(self, timeout=70):
-        """Block until a {'cmd':'result','win':bool} arrives, or timeout.
+    def _wait_for_cmd(self, cmd, timeout=None):
+        """Block until a message with the given 'cmd' arrives.
 
-        Returns True/False on a result, or None on timeout.
+        Other messages are skipped. Returns the message dict, or None on
+        timeout (timeout=None waits forever).
         """
         self.sock.settimeout(0.5)
-        deadline = time.time() + timeout
+        deadline = None if timeout is None else time.time() + timeout
         try:
-            while time.time() < deadline:
+            while deadline is None or time.time() < deadline:
                 try:
                     data, addr = self.sock.recvfrom(256)
-                except socket.timeout:
-                    continue
-                except OSError:
+                except (socket.timeout, OSError):
                     continue
                 try:
                     msg = json.loads(data)
                 except (ValueError, TypeError):
                     continue
-                if msg.get("cmd") == "result":
-                    return bool(msg.get("win"))
+                if isinstance(msg, dict) and msg.get("cmd") == cmd:
+                    return msg
             return None
         finally:
             self.sock.setblocking(True)
+
+    def flush(self):
+        """Discard all packets already waiting in the receive buffer.
+
+        Used before waiting for a new start so that stale results or button
+        presses from the previous mission are not mistaken for new ones.
+        """
+        self.sock.setblocking(False)
+        dropped = 0
+        try:
+            while True:
+                try:
+                    self.sock.recvfrom(256)
+                    dropped += 1
+                except (BlockingIOError, socket.timeout, OSError):
+                    break
+        finally:
+            self.sock.setblocking(True)
+        return dropped
+
+    def wait_for_result(self, timeout=70):
+        """Block until a {'cmd':'result','win':bool} arrives, or timeout.
+
+        Returns True/False on a result, or None on timeout.
+        """
+        msg = self._wait_for_cmd("result", timeout)
+        return None if msg is None else bool(msg.get("win"))
+
+    def wait_for_start(self, timeout=None):
+        """Block until a Pico sends {'cmd':'start_mission'} (start button).
+
+        Returns True when the start was requested, False on timeout.
+        """
+        return self._wait_for_cmd("start_mission", timeout) is not None
 
 
 def main():

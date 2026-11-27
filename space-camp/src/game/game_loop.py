@@ -143,6 +143,7 @@ class GameLoop:
             self.audio.play("congrats")
 
         finally:
+            # GPIO stays initialised so the next mission can run;
+            # main() calls glove.cleanup() when the program exits.
             self.audio.stop_loop()
             self.glove.all_leds_off()
-            self.glove.cleanup()

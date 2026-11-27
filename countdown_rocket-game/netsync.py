@@ -101,3 +101,11 @@ class UdpListener:
     def send_result(self, win):
         """Report a minigame result back to the Pi."""
         self.send({"cmd": "result", "win": bool(win)})
+
+    def send_start_mission(self):
+        """Ask the Pi to start a new mission (start button pressed).
+
+        Sent unicast to config.PI_IP: the Pi's socket is bound to its AP
+        address and does not receive broadcasts.
+        """
+        self.send({"cmd": "start_mission"}, addr=(config.PI_IP, self.port))

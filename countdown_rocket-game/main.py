@@ -3,8 +3,13 @@
 Runs two modes, switched by UDP commands from the Raspberry Pi:
   - countdown  (default): shows the SS:cc countdown
   - docking    (minigame): runs the docking game, reports the result back
+
+While idle (welcome banner), pressing either docking button asks the Pi to
+start a new mission.
 """
 import time
+from machine import Pin
+
 import config
 from display import Display
 from netsync import start_wifi, poll_wifi, UdpListener
@@ -37,13 +42,47 @@ def connect_with_message(display):
     return wlan
 
 
-def run_countdown(display, listener, countdown, banner):
+class StartButtons:
+    """Detects a fresh press on either docking button (active LOW)."""
+
+    def __init__(self):
+        self.pins = [Pin(config.DOCK_BTN_UP_PIN, Pin.IN, Pin.PULL_UP),
+                     Pin(config.DOCK_BTN_DOWN_PIN, Pin.IN, Pin.PULL_UP)]
+        self._prev = [1] * len(self.pins)
+        self._last_sent = None
+
+    def pressed(self):
+        """True once per press (falling edge), respecting the cooldown."""
+        edge = False
+        for i, pin in enumerate(self.pins):
+            v = pin.value()
+            if v == 0 and self._prev[i] == 1:
+                edge = True
+            self._prev[i] = v
+        if not edge:
+            return False
+        now = time.ticks_ms()
+        if (self._last_sent is not None and
+                time.ticks_diff(now, self._last_sent) < config.START_BTN_COOLDOWN_MS):
+            return False
+        self._last_sent = now
+        return True
+
+
+def run_countdown(display, listener, countdown, banner, start_buttons):
     """Countdown mode. Loops the welcome banner while idle and the SS:cc
-    countdown while running. Returns a pending 'game' command if one arrives."""
+    countdown while running. Returns a pending 'game' command if one arrives.
+
+    While idle, a start-button press sends a start request to the Pi."""
     frame_ms = 1000 // config.DISPLAY_FPS
     next_frame = time.ticks_ms()
 
     while True:
+        # always sample the buttons so edges are tracked, but only act when idle
+        if start_buttons.pressed() and countdown.state == config.STATE_IDLE:
+            print("[main] start button -> requesting mission start")
+            listener.send_start_mission()
+
         cmd = listener.poll()
         if cmd:
             if cmd.get("cmd") == "game":
@@ -110,11 +149,12 @@ def main():
     countdown = Countdown(display)
     banner = TextScroller(display, "WELCOME TO SPACE-CAMP", config.WHITE,
                           speed_ms=55, loop=True)
+    start_buttons = StartButtons()
     print("[main] entering main router loop")
 
     while True:
         # Countdown mode runs until a game command arrives
-        pending = run_countdown(display, listener, countdown, banner)
+        pending = run_countdown(display, listener, countdown, banner, start_buttons)
         if pending and pending.get("cmd") == "game":
             win = run_game(display, listener, pending.get("mode"))
             # after the game, return to idle countdown

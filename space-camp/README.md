@@ -23,6 +23,12 @@ Raspberry Pi (space-camp, master)
 
 ## Mission Flow
 
+`main.py` runs until Ctrl+C: it waits for the start button on the rocket Pico
+(`{"cmd":"start_mission"}`), plays one mission, then waits for the next press.
+Packets that arrive while a mission is running (extra button presses, late
+results) are discarded before waiting again. Each mission gets a new random
+Finger Yoga sequence.
+
 The mission consists of three exercises, played in a fixed order:
 
 | # | Exercise | Runs on | Description |
@@ -80,6 +86,7 @@ UDP on port **5005** on the Pi's `192.168.4.x` network.
 | Pause/Resume/Reset | Pi → Pico | `{"cmd":"pause"\|"resume"\|"reset"}` |
 | Start game | Pi → Pico | `{"cmd":"game","mode":"kabelsalat"\|"docking"}` |
 | Result | Pico → Pi | `{"cmd":"result","win":true\|false}` |
+| Start mission | Rocket Pico → Pi | `{"cmd":"start_mission"}` |
 
 ## Setup
 

@@ -23,7 +23,10 @@ Raspberry Pi (AP, game master)  ──UDP:5005──▶  Pico 2 W (this firmware
 ## On-Matrix Flow
 
 1. **Boot & self-test** – brief pixel test, then connect to the AP.
-2. **Idle** – "WELCOME TO SPACE-CAMP" scrolls across as a banner.
+2. **Idle** – "WELCOME TO SPACE-CAMP" scrolls across as a banner. Pressing
+   either docking button now sends `{"cmd":"start_mission"}` to the Pi, which
+   starts a new mission (2 s cooldown against double presses; presses are
+   ignored while a countdown or the docking game is running).
 3. **Countdown** – on `start` from the Pi the matrix counts down
    (color changes at the warning/critical thresholds, blinks at zero).
 4. **Docking** – on `{"cmd":"game","mode":"docking"}` the mini-game starts:
@@ -57,6 +60,7 @@ Pi's `192.168.4.x` network.
 | Reset (idle) | Pi → Pico | `{"cmd":"reset"}` |
 | Start game | Pi → Pico | `{"cmd":"game","mode":"docking"}` |
 | Result | Pico → Pi | `{"cmd":"result","win":true\|false}` |
+| Start mission | Pico → Pi (unicast to `PI_IP`) | `{"cmd":"start_mission"}` |
 
 ## Requirements
 

@@ -146,19 +146,22 @@ def test_full_mission_win():
     assert loop.audio.played == [
         "intro", "exercise_1", "exercise_2", "exercise_3", "congrats"]
     assert loop.audio.loop is None
-    assert glove.cleaned_up
+    assert not glove.cleaned_up  # GPIO stays ready for the next mission
+    assert not any(glove.leds.values())
 
 
 def test_full_mission_lost_at_kabelsalat():
     loop, glove = mission({"kabelsalat": False, "docking": True})
     assert loop.audio.played == ["intro", "exercise_1", "exercise_2", "game_over"]
-    assert glove.cleaned_up
+    assert not glove.cleaned_up  # GPIO stays ready for the next mission
+    assert not any(glove.leds.values())
 
 
-def test_unknown_mode_raises_and_cleans_up():
+def test_unknown_mode_raises_and_stops_audio():
     glove = FakeGlove()
     loop = make_loop(glove, stations=[Station("X", "exercise_1", mode="bogus")])
     with pytest.raises(ValueError):
         loop.run()
-    assert glove.cleaned_up
+    assert not glove.cleaned_up  # GPIO stays ready for the next mission
+    assert not any(glove.leds.values())
     assert loop.audio.loop is None

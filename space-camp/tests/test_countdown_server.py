@@ -66,3 +66,20 @@ def test_wait_for_result_returns_win(server):
 
 def test_wait_for_result_timeout_returns_none(server):
     assert server.wait_for_result(timeout=0.05) is None
+
+
+def test_wait_for_start_skips_other_messages(server):
+    server.sock.inbox = [json.dumps({"cmd": "result", "win": True}).encode(),
+                         json.dumps({"cmd": "start_mission"}).encode()]
+    assert server.wait_for_start(timeout=2) is True
+
+
+def test_wait_for_start_timeout(server):
+    assert server.wait_for_start(timeout=0.05) is False
+
+
+def test_flush_drops_stale_packets(server):
+    server.sock.inbox = [json.dumps({"cmd": "start_mission"}).encode(),
+                         json.dumps({"cmd": "result", "win": False}).encode()]
+    assert server.flush() == 2
+    assert server.wait_for_start(timeout=0.05) is False
