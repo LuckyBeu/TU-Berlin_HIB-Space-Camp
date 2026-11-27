@@ -17,23 +17,19 @@ import json
 import threading
 import time
 
-from config.settings import UDP_PORT, AP_BIND_IP, BROADCAST_ADDR, SYNC_INTERVAL
+from config.settings import (UDP_PORT, AP_BIND_IP, AP_BIND_TIMEOUT,
+                             BROADCAST_ADDR, SYNC_INTERVAL)
 
 
 class CountdownServer:
     """Authoritative countdown clock that broadcasts state to the Pico slaves."""
 
-    def __init__(self, port=UDP_PORT):
+    def __init__(self, port=UDP_PORT, bind_timeout=AP_BIND_TIMEOUT):
         """Bind the broadcast socket and start the background sync thread."""
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        # Bind to the AP interface so broadcasts leave via wlan0
-        try:
-            self.sock.bind((AP_BIND_IP, UDP_PORT))
-            print("[server] bound to {} -> {}".format(AP_BIND_IP, self.sock.getsockname()))
-        except OSError as e:
-            print("Warning: could not bind to {}: {}".format(AP_BIND_IP, e))
+        self._bind_ap(bind_timeout)
         self.port = UDP_PORT
 
         self.remaining_ms = 0
@@ -44,6 +40,30 @@ class CountdownServer:
         self._stop = False
         self._sync_thread = threading.Thread(target=self._sync_loop, daemon=True)
         self._sync_thread.start()
+
+    def _bind_ap(self, timeout):
+        """Bind to the AP address, waiting until it exists.
+
+        At boot the WiFi access point may come up after this program starts;
+        without the bind the Picos' unicast packets (results, start button)
+        would never arrive. Raises RuntimeError if the AP is still missing
+        after `timeout` seconds, so systemd restarts the service.
+        """
+        deadline = time.time() + timeout
+        waiting = False
+        while True:
+            try:
+                self.sock.bind((AP_BIND_IP, UDP_PORT))
+                print("[server] bound to {} -> {}".format(AP_BIND_IP, self.sock.getsockname()))
+                return
+            except OSError as e:
+                if time.time() >= deadline:
+                    raise RuntimeError("Access point address {} not available: {}"
+                                       .format(AP_BIND_IP, e))
+                if not waiting:
+                    print("[server] waiting for access point {} ({})".format(AP_BIND_IP, e))
+                    waiting = True
+                time.sleep(1)
 
     def _send(self, payload):
         """Broadcast a JSON payload to all slaves on the subnet."""

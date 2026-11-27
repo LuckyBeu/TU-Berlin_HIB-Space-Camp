@@ -14,6 +14,7 @@ AUDIO_DIR = os.path.join(PROJECT_ROOT, "assets", "audio")
 UDP_PORT = 5005
 BROADCAST_ADDR = "192.168.4.255"   # subnet broadcast of the AP (wlan0) network
 AP_BIND_IP = "192.168.4.1"         # the Pi's AP interface address
+AP_BIND_TIMEOUT = 120              # seconds to wait for the AP address at boot
 SYNC_INTERVAL = 1.0  # seconds between sync packets
 
 # Audio track file paths

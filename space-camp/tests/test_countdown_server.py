@@ -83,3 +83,30 @@ def test_flush_drops_stale_packets(server):
                          json.dumps({"cmd": "result", "win": False}).encode()]
     assert server.flush() == 2
     assert server.wait_for_start(timeout=0.05) is False
+
+
+class LateAPSocket(FakeSocket):
+    """bind() fails until the access point address 'appears'."""
+    fails_left = 0
+
+    def bind(self, addr):
+        if LateAPSocket.fails_left > 0:
+            LateAPSocket.fails_left -= 1
+            raise OSError(99, "Cannot assign requested address")
+
+
+def test_waits_for_access_point_at_boot():
+    LateAPSocket.fails_left = 3
+    with mock.patch.object(cs.socket, "socket", LateAPSocket), \
+            mock.patch.object(cs.time, "sleep"):
+        srv = cs.CountdownServer(bind_timeout=60)
+    srv.close()
+    assert LateAPSocket.fails_left == 0  # all 3 failed binds were retried
+
+
+def test_gives_up_when_access_point_never_comes():
+    LateAPSocket.fails_left = 10 ** 6
+    with mock.patch.object(cs.socket, "socket", LateAPSocket), \
+            mock.patch.object(cs.time, "sleep"):
+        with pytest.raises(RuntimeError):
+            cs.CountdownServer(bind_timeout=0)

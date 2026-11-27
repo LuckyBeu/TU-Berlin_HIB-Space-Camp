@@ -170,6 +170,33 @@ cd space-camp/src
 python3 main.py
 ```
 
+## Autostart on boot
+
+A systemd service starts the game master automatically when the Pi boots, so
+the game can be played without a computer: power on the Pi and the Picos,
+wait for the welcome banner, press the start button.
+
+Install once (from the `space-camp` folder on the Pi):
+
+```bash
+sudo ./deploy/install-service.sh
+```
+
+The service ([`deploy/spacecamp.service`](deploy/spacecamp.service)) runs
+`src/main.py` as user `hib`, waits for the access point address, restarts the
+game after a crash and stops it like Ctrl+C (GPIO and audio are cleaned up).
+
+| Task | Command |
+|------|---------|
+| Status | `systemctl status spacecamp` |
+| Live log | `journalctl -u spacecamp -f` |
+| Stop / start / restart | `sudo systemctl stop\|start\|restart spacecamp` |
+| Disable autostart | `sudo systemctl disable --now spacecamp` |
+
+> Stop the service (`sudo systemctl stop spacecamp`) before running
+> `python3 main.py` by hand, otherwise UDP port 5005 is already in use.
+> After updating the code, run `sudo systemctl restart spacecamp`.
+
 ## Tests
 
 The tests replace glove, audio and network with fakes, so they also run on a

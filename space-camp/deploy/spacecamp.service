@@ -1,0 +1,24 @@
+# systemd unit: start the Space Camp game master when the Pi boots.
+# Install with:  sudo ./deploy/install-service.sh   (from the space-camp folder)
+[Unit]
+Description=HIB Space Camp game master
+# the AP (wlan0, 192.168.4.1) and the sound card must be up;
+# main.py additionally waits for the AP address itself
+Wants=network-online.target
+After=network-online.target NetworkManager.service sound.target
+
+[Service]
+Type=simple
+User=hib
+WorkingDirectory=/home/hib/TU-Berlin_HIB-Space-Camp/space-camp/src
+ExecStart=/usr/bin/python3 -u main.py
+Environment=PYTHONUNBUFFERED=1
+# stop like Ctrl+C so main.py releases GPIO and stops the audio cleanly
+KillSignal=SIGINT
+TimeoutStopSec=10
+# restart after a crash (e.g. missing audio file, AP not up in time)
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

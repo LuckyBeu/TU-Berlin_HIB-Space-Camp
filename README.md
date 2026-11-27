@@ -141,11 +141,13 @@ Both Picos listen on the same port; each only reacts to its own `mode`.
 2. Set up the Raspberry Pi as the `SpaceCamp` Access Point.
 3. Copy the audio assets to `space-camp/assets/audio/`.
 4. Power on both Picos (they auto-connect to the AP and wait for commands).
-5. On the Pi:
+5. On the Pi, install the autostart service once (the game then starts on
+   every boot, no computer needed):
    ```bash
-   cd space-camp/src
-   python3 main.py
+   cd space-camp
+   sudo ./deploy/install-service.sh
    ```
+   Or run it by hand: `cd space-camp/src && python3 main.py`.
 6. Press a button on the rocket Pico to start a mission.
 
 ## Repository Structure
