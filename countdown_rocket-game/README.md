@@ -31,7 +31,23 @@ Raspberry Pi (AP, game master)  ──UDP:5005──▶  Pico 2 W (this firmware
    (color changes at the warning/critical thresholds, blinks at zero).
 4. **Docking** – on `{"cmd":"game","mode":"docking"}` the mini-game starts:
    - *Phase 1 (flight):* dodge obstacles while the world scrolls left.
-   - *Phase 2 (docking):* the rocket drives to the station and must dock on the target row.
+   - *Phase 2 (docking):* a space station slides in from the right and the
+     rocket drives toward it. Fly into the docking port (green lights; they
+     turn red while the rocket is not lined up) until the nose touches the
+     back wall. Touching the hull, a solar panel or a position light is a crash.
+   - *Feedback:* on a crash the impact point blinks red; when docked the whole
+     station blinks green.
+
+   ```
+   . B . B .      W = hull          B = solar panel
+   . B . B .      R = position light (blinks)
+   R W W W W      G = docking-port light
+   G . . W W   <- docking port (rows with G)
+   G . . W W   <-
+   R W W W W      The station is defined as a sprite in config.py
+   . B . B .      (DOCK_STATION_SPRITE) and can be redesigned there.
+   . B . B .
+   ```
 5. **Mission complete** – a won docking (the last exercise) shows
    "MISSION CANCELLED" as a looping banner until a new mission begins.
 
@@ -77,6 +93,8 @@ All settings live in [`config.py`](config.py), including:
 - **Network:** `WIFI_SSID`, `WIFI_PASSWORD`, `UDP_PORT`
 - **Countdown colors/thresholds:** `WARNING_THRESHOLD_S`, `CRITICAL_THRESHOLD_S`
 - **Docking timing/geometry:** the `DOCK_*` constants
+- **Space station look:** `DOCK_STATION_SPRITE` (max 5 wide, 8 high) and the
+  `DOCK_COLOR_*` colors
 
 ## Deployment
 
