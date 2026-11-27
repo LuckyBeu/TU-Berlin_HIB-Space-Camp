@@ -96,7 +96,7 @@ A MicroPython slave on a second Pico 2 W driving a 32×8 WS2812 LED matrix. It s
 - **Countdown:** displays a synchronized countdown driven by the Pi.
 - **Docking (`docking.py`):** two phases —
   1. *Flight*: the rocket dodges obstacles while the world scrolls.
-  2. *Docking*: the rocket approaches and must align with the station's target row to dock.
+  2. *Docking*: a space station slides in; the rocket must fly into its docking port without touching the hull.
 - Reports win/lose back to the Pi over UDP, same protocol as Kabelsalat.
 
 **Key files:**

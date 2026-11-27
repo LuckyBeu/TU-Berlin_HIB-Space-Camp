@@ -1,13 +1,16 @@
-"""Docking minigame for the Pico 2 W (station 2).
+"""Docking minigame for the Pico 2 W (last mission station).
 
 Two phases:
-  1. Flight  (0..55s): rocket fixed on the right (cols 29-31), world scrolls
-                       left, obstacles fly in from the right edge and pass by.
-                       Gravity pulls down; UP lifts, DOWN drops faster.
-  2. Docking (>=55s):  no new obstacles, existing ones scroll out, a green
-                       station appears on the right, the rocket drives toward
-                       it. Must be on the target row (row 5) to dock.
+  1. Flight:  the rocket sits on the left (cols 1-3) and moves up/down with the
+              buttons, while obstacles fly in from the right and scroll past.
+  2. Docking: after DOCK_STATION_APPEAR_MS no new obstacles spawn, the space
+              station (config.DOCK_STATION_SPRITE) slides in from the right and
+              the rocket drives toward it. The port lights show green while the
+              rocket is on a docking row, red otherwise. Flying into the port
+              until the nose touches the back wall docks; touching the hull,
+              a solar panel or a position light is a crash.
 
+Crash  -> the impact point blinks red.   Docked -> the whole station blinks green.
 Runs fully local on the Pico (no network in the loop).
 Use run() -> returns True (docked) or False (crash/timeout).
 """
@@ -17,13 +20,15 @@ from machine import Pin
 
 import config
 
+SOLID = "WBR"  # sprite chars the rocket must not touch
+
 
 class Obstacle:
     """A moving block the rocket must avoid; drifts vertically as it scrolls."""
 
     def __init__(self, x, row, size):
         """Create an obstacle at (x, row) with a random vertical direction."""
-        self.x = x          # left column (may be fractional via sub-steps)
+        self.x = x          # left column
         self.row = row      # top row
         self.size = size    # 1 (single pixel) or 2 (2x2 block)
         self.v_dir = 1 if random.getrandbits(1) else -1
@@ -37,12 +42,40 @@ class Obstacle:
         return out
 
 
-class DockingGame:
-    """Two-phase docking minigame rendered on the 32x8 matrix.
+class Station:
+    """The space station sprite: parsing, position and per-pixel lookup."""
 
-    Phase 1 dodges obstacles while the world scrolls; phase 2 drives the
-    rocket to the station and checks the docking alignment.
-    """
+    def __init__(self, sprite, field_w, field_h):
+        if len(sprite) != field_h or len(set(len(r) for r in sprite)) != 1:
+            raise ValueError("DOCK_STATION_SPRITE must be {} equal-width rows"
+                             .format(field_h))
+        self.sprite = sprite
+        self.w = len(sprite[0])
+        self.final_x = field_w - self.w      # left edge once fully slid in
+        self.x = field_w                     # start just off the right edge
+        # rows that contain a port light are the valid docking rows
+        self.dock_rows = [y for y, row in enumerate(sprite) if "G" in row]
+
+    def cells(self):
+        """Yield (x, y, char) for every non-empty sprite pixel."""
+        for y, row in enumerate(self.sprite):
+            for dx, ch in enumerate(row):
+                if ch != ".":
+                    yield self.x + dx, y, ch
+
+    def solid_at(self, x, y):
+        """True if (x, y) is a solid station pixel (hull, panel, nav light)."""
+        dx = x - self.x
+        if 0 <= dx < self.w and 0 <= y < len(self.sprite):
+            return self.sprite[y][dx] in SOLID
+        return False
+
+    def arrived(self):
+        return self.x <= self.final_x
+
+
+class DockingGame:
+    """Two-phase docking minigame rendered on the 32x8 matrix."""
 
     def __init__(self, display, listener=None):
         """display: your Display instance. listener: optional UdpListener
@@ -58,10 +91,11 @@ class DockingGame:
 
     # -- lifecycle ----------------------------------------------------------
     def _reset(self):
-        """Reset rocket, obstacles, phase and all timers for a fresh round."""
+        """Reset rocket, obstacles, station, phase and all timers."""
         self.rocket_x = config.DOCK_ROCKET_X
         self.rocket_row = config.DOCK_START_ROW
         self.obstacles = []
+        self.station = None
         self.phase = 1
         self.start_ms = time.ticks_ms()
 
@@ -71,6 +105,7 @@ class DockingGame:
         self._last_spawn = 0
         self._last_obs_v = 0
         self._last_approach = 0
+        self._last_slide = 0
 
         self._up_prev = 1
         self._down_prev = 1
@@ -132,49 +167,90 @@ class DockingGame:
             # enter from the right edge of the field, then scroll left
             self.obstacles.append(Obstacle(self.W - 1, row, size))
 
+    def _slide_station(self, now):
+        """Move the station one column left per interval until it has arrived."""
+        if (not self.station.arrived() and
+                time.ticks_diff(now, self._last_slide) >= config.DOCK_STATION_SLIDE_MS):
+            self._last_slide = now
+            self.station.x -= 1
+
     # -- collision ----------------------------------------------------------
-    def _rocket_cells(self):
-        """Return the (x, y) cells currently covered by the rocket."""
-        return [(self.rocket_x + i, self.rocket_row) for i in range(self.rw)]
+    def _rocket_cells(self, x=None):
+        """Return the (x, y) cells covered by the rocket (optionally at x)."""
+        x = self.rocket_x if x is None else x
+        return [(x + i, self.rocket_row) for i in range(self.rw)]
 
-    def _check_collision(self):
-        """True if any obstacle cell overlaps the rocket."""
+    def _obstacle_hits(self):
+        """Cells where the rocket overlaps an obstacle (empty = no collision)."""
         rocket = set(self._rocket_cells())
-        for o in self.obstacles:
-            for cell in o.cells():
-                if cell in rocket:
-                    return True
-        return False
+        return [c for o in self.obstacles for c in o.cells() if c in rocket]
 
-    @staticmethod
-    def _dock_rows():
-        """Rows of the green docking zone. Used for drawing AND for the win
-        check, so every green LED the player sees is a valid docking spot."""
-        top = config.DOCK_TARGET_ROW - config.DOCK_ZONE_HEIGHT // 2
-        return [y for y in range(top, top + config.DOCK_ZONE_HEIGHT)
-                if 0 <= y < config.DOCK_FIELD_HEIGHT]
+    def _station_hits(self, x=None):
+        """Rocket cells (optionally at x) that overlap a solid station pixel."""
+        if self.station is None:
+            return []
+        return [c for c in self._rocket_cells(x) if self.station.solid_at(*c)]
 
     # -- rendering ----------------------------------------------------------
-    def _draw(self, station_x=None):
-        """Render obstacles, the optional station, and the rocket to the matrix."""
-        self.d.clear()
-        # obstacles
+    def _station_color(self, ch, now):
+        """Color of one station pixel (None = dark this frame)."""
+        if ch == "W":
+            return config.DOCK_COLOR_HULL
+        if ch == "B":
+            return config.DOCK_COLOR_PANEL
+        if ch == "R":
+            blink_on = (time.ticks_diff(now, self.start_ms)
+                        // config.DOCK_NAV_BLINK_MS) % 2 == 0
+            return config.DOCK_COLOR_NAV if blink_on else None
+        if ch == "G":
+            # live feedback: green while the rocket is lined up with the port
+            on_row = self.rocket_row in self.station.dock_rows
+            return config.DOCK_COLOR_PORT_OK if on_row else config.DOCK_COLOR_PORT_BAD
+        return None
+
+    def _draw(self, now, station_override=None, highlight=None):
+        """Render obstacles, station and rocket.
+
+        station_override: draw every station pixel in this color.
+        highlight: (cells, color) drawn on top of everything (crash point).
+        """
+        d = self.d
+        d.clear()
         for o in self.obstacles:
             for (x, y) in o.cells():
-                if 0 <= x < self.W and 0 <= y < self.H:
-                    self.d.set_pixel(x, y, config.DOCK_COLOR_OBSTACLE)
-        # docking station (phase 2)
-        if station_x is not None:
-            for y in self._dock_rows():
-                self.d.set_pixel(station_x, y, config.DOCK_COLOR_STATION)
-        # rocket on top
+                d.set_pixel(x, y, config.DOCK_COLOR_OBSTACLE)
+        if self.station is not None:
+            for x, y, ch in self.station.cells():
+                color = station_override or self._station_color(ch, now)
+                if color is not None:
+                    d.set_pixel(x, y, color)
         for (x, y) in self._rocket_cells():
-            if 0 <= x < self.W and 0 <= y < self.H:
-                self.d.set_pixel(x, y, config.DOCK_COLOR_ROCKET)
-        self.d.write()
+            d.set_pixel(x, y, config.DOCK_COLOR_ROCKET)
+        if highlight is not None:
+            cells, color = highlight
+            for (x, y) in cells:
+                d.set_pixel(x, y, color)
+        d.write()
+
+    def _blink(self, times=4, on_ms=180, off_ms=140, **draw_kwargs):
+        """Alternate between a highlighted frame and the normal scene."""
+        for _ in range(times):
+            self._draw(time.ticks_ms(), **draw_kwargs)
+            time.sleep_ms(on_ms)
+            self._draw(time.ticks_ms())
+            time.sleep_ms(off_ms)
+
+    def _crash(self, impact_cells):
+        """Crash feedback: the impact point (and rocket) blink red."""
+        cells = set(impact_cells) | set(self._rocket_cells())
+        self._blink(highlight=(cells, config.DOCK_COLOR_CRASH))
+
+    def _docked(self):
+        """Success feedback: the whole station blinks green, rocket in port."""
+        self._blink(station_override=config.DOCK_COLOR_DOCKED)
 
     def _flash(self, color, times=3):
-        """Brief full-screen flash for win/lose feedback."""
+        """Full-screen flash (used for the timeout)."""
         for _ in range(times):
             self.d.clear()
             for x in range(self.W):
@@ -224,42 +300,46 @@ class DockingGame:
                 self._scroll_world(now)
                 self._move_obstacles_v(now)
 
-                if self._check_collision():
-                    self._flash(config.RED)
+                hits = self._obstacle_hits()
+                if hits:
+                    self._crash(hits)
                     return False
 
-                # transition to docking phase
+                # transition to docking phase: the station starts sliding in
                 if elapsed >= config.DOCK_STATION_APPEAR_MS:
                     self.phase = 2
+                    self.station = Station(config.DOCK_STATION_SPRITE, self.W, self.H)
                     self._last_approach = now
-
-                self._draw()
+                    self._last_slide = now
 
             # ---------------- Phase 2: docking ----------------
             else:
                 # existing obstacles scroll out, no new spawns
                 self._scroll_world(now)
                 self._move_obstacles_v(now)
+                self._slide_station(now)
 
-                if self._check_collision():
-                    self._flash(config.RED)
+                # obstacle hit, steering into the hull, or station sliding
+                # into the rocket -> crash
+                hits = self._obstacle_hits() or self._station_hits()
+                if hits:
+                    self._crash(hits)
                     return False
 
                 # drive the rocket toward the station
                 if time.ticks_diff(now, self._last_approach) >= config.DOCK_APPROACH_INTERVAL_MS:
                     self._last_approach = now
-                    if self.rocket_x + self.rw - 1 < config.DOCK_STATION_X:
+                    ahead = self._station_hits(self.rocket_x + 1)
+                    if not ahead:
                         self.rocket_x += 1
+                    elif self.rocket_row in self.station.dock_rows:
+                        # nose touches the back wall of the port -> docked
+                        self._docked()
+                        return True
                     else:
-                        # rocket reached the station column -> check docking
-                        if self.rocket_row in self._dock_rows():
-                            self._flash(config.GREEN)
-                            return True
-                        else:
-                            self._flash(config.RED)
-                            return False
+                        # flew into the hull / a panel
+                        self._crash(ahead)
+                        return False
 
-                self._draw(station_x=config.DOCK_STATION_X)
-
+            self._draw(now)
             time.sleep_ms(2)
-
